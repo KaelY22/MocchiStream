@@ -69,6 +69,9 @@ export default {
       if (!cdn) return jsonResponse({ ok: false }, corsHeaders);
       return jsonResponse({ ok: true, url: cdn }, corsHeaders);
     }
+    if (path === '/api/miraculous' && method === 'GET') {
+      return handleMiraculousMaster(url, env, corsHeaders);
+    }
     if (path === '/api/stream' && method === 'GET') {
       const targetUrl = url.searchParams.get('url');
       if (!targetUrl) return jsonResponse({ error: 'Missing url' }, corsHeaders, 400);
@@ -210,11 +213,13 @@ const STREAM_ALLOWED_HOSTS = [
   'filemoon.fun', 'mixdrop.*', 'miixdrop.top', 'mxdrop.to', 'mxdrop.top', 'mdy48tn97.com',
   'luluvid.com', 'luluvdo.com', 'dsvplay.com', 'n1mwq.org', 'hqq.tv', 'hqq.to', 'yourupload.com',
   'vidcache.net', 'pdrain.*', 'pelisplushd.bz', 't.me', 'telesco.pe', 'telegram.org',
+  'ep-distribution.miraculous.to',
 ];
 
 const SITE_ALLOWED_HOSTS = [
   'pelispedia.is', 'pelispedia.mov',
   'pelispedia.ink', 'seriesmetro.net', 'monoschinos.st', 'latanime.org', 'pelisplushd.bz',
+  'miraculous.to',
 ];
 
 function hostAllowed(host, suffixes) {
@@ -911,6 +916,110 @@ async function trySite(site, queries, season, episode, deadline, type) {
   return [];
 }
 
+// ==================== MIRACULOUS.TO (scraper dedicado) ====================
+const MIRA_BASE = 'https://miraculous.to';
+
+function miraculousEpisodeLinks(html) {
+  const links = [];
+  const re = /href="(\/la\/temporada-(\d+)\/episodio-(\d+)-[^"]+\.html)"/gi;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    links.push({ url: MIRA_BASE + m[1], season: parseInt(m[2]), episode: parseInt(m[3]) });
+  }
+  return links;
+}
+
+function miraculousMasterParams(html) {
+  const m = html.match(/m3u8\.php\?([^"'\s]+)/);
+  if (!m) return null;
+  const q = m[1].replace(/&amp;/g, '&').replace(/\\u0026/g, '&').replace(/&#038;/g, '&');
+  const params = {};
+  for (const [k, v] of new URLSearchParams(q)) params[k] = v;
+  if (!params.ep || !params.token || !params.tab_id) return null;
+  return params;
+}
+
+async function miraculousList(env) {
+  const cacheKey = 'mira/list/v1';
+  const hit = await cacheGet(cacheKey);
+  if (hit) {
+    try {
+      const cached = await hit.json();
+      if (cached && cached.links) return cached.links;
+    } catch (e) {}
+  }
+  const res = await fetchSafe(MIRA_BASE + '/la/episodes', {
+    allowed: SITE_ALLOWED_HOSTS, timeout: 10000,
+    headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'es-MX,es;q=0.9' }
+  });
+  if (!res.ok) return null;
+  const links = miraculousEpisodeLinks(await res.text());
+  if (!links.length) return null;
+  await cachePut(cacheKey, { links }, 21600, {}, env);
+  return links;
+}
+
+async function fetchMiraculousMaster(env, season, episode) {
+  const cacheKey = 'mira/v1/' + season + 'x' + episode;
+  const hit = await cacheGet(cacheKey);
+  if (hit) {
+    try {
+      const cached = await hit.json();
+      if (cached && cached.body) return cached;
+    } catch (e) {}
+  }
+  const links = await miraculousList(env);
+  if (!links) return null;
+  const ep = links.find(l => l.season === season && l.episode === episode);
+  if (!ep) return null;
+  const downKey = 'mira/down/' + season + 'x' + episode;
+  const downHit = await cacheGet(downKey);
+  if (downHit) return null;
+  const pageRes = await fetchSafe(ep.url, {
+    allowed: SITE_ALLOWED_HOSTS, timeout: 10000,
+    headers: { 'User-Agent': USER_AGENT, 'Referer': MIRA_BASE + '/la/episodes', 'Accept-Language': 'es-MX,es;q=0.9' }
+  });
+  if (!pageRes.ok) { await cachePut(downKey, { down: true }, 600, {}, env); return null; }
+  const params = miraculousMasterParams(await pageRes.text());
+  if (!params) { await cachePut(downKey, { down: true }, 600, {}, env); return null; }
+  const cookies = pageRes.headers.getSetCookie ? pageRes.headers.getSetCookie() : [];
+  const cookie = (cookies.find(c => /^PHPSESSID=/i.test(c)) || cookies[0] || '').split(';')[0];
+  if (!cookie) { await cachePut(downKey, { down: true }, 600, {}, env); return null; }
+  const qs = new URLSearchParams(params).toString();
+  const masterRes = await fetchSafe(MIRA_BASE + '/secret/m3u8.php?' + qs, {
+    allowed: SITE_ALLOWED_HOSTS, timeout: 10000,
+    headers: { 'User-Agent': USER_AGENT, 'Cookie': cookie, 'Referer': ep.url, 'Accept': '*/*' }
+  });
+  if (!masterRes.ok) { await cachePut(downKey, { down: true }, 600, {}, env); return null; }
+  const body = await masterRes.text();
+  if (!body.trimStart().startsWith('#EXTM3U')) { await cachePut(downKey, { down: true }, 600, {}, env); return null; }
+  const result = { body, base: masterRes.url || ep.url };
+  await cachePut(cacheKey, result, 7200, {}, env);
+  return result;
+}
+
+async function handleMiraculousMaster(url, env, corsHeaders) {
+  const season = parseInt(url.searchParams.get('season')) || null;
+  const episode = parseInt(url.searchParams.get('episode')) || null;
+  if (!season || !episode) return jsonResponse({ error: 'Missing season/episode' }, corsHeaders, 400);
+  const master = await fetchMiraculousMaster(env, season, episode);
+  if (!master) return jsonResponse({ error: 'No disponible' }, corsHeaders, 502);
+  const base = master.base;
+  const absolutized = master.body.split('\n').map(line => {
+    const t = line.trim();
+    if (!t) return line;
+    if (t.startsWith('#')) {
+      return t.replace(/URI="([^"]+)"/g, (_, u) => /^https?:/.test(u) ? `URI="${u}"` : `URI="${new URL(u, base).href}"`);
+    }
+    return new URL(t, base).href;
+  }).join('\n');
+  const cleaned = absolutized.replace(/CODECS="[^"]*",?/gi, '').replace(/,\s*,/g, ',').replace(/,[ \t]*(\r?\n)/g, '$1');
+  const out = new Headers(corsHeaders);
+  out.set('Content-Type', 'application/vnd.apple.mpegurl');
+  out.set('Cache-Control', 'no-store');
+  return new Response(cleaned, { status: 200, headers: out });
+}
+
 async function handlePlay(url, env, corsHeaders, key) {
   const title = (url.searchParams.get('title') || '').trim();
   const year = url.searchParams.get('year');
@@ -918,12 +1027,26 @@ async function handlePlay(url, env, corsHeaders, key) {
   const season = parseInt(url.searchParams.get('season')) || null;
   const episode = parseInt(url.searchParams.get('episode')) || null;
   const anime = url.searchParams.get('anime') === '1';
+  const nodirect = url.searchParams.get('nodirect') === '1';
   if (!title) return jsonResponse({ error: 'Missing title' }, corsHeaders, 400);
 
   const itemId = url.searchParams.get('id');
-  if (itemId && /^\d+$/.test(itemId)) {
+  if (!nodirect && itemId && /^\d+$/.test(itemId)) {
     const tg = await findTelegramDownload(env, itemId, type, season, episode);
     if (tg) return jsonResponse({ ok: true, type: 'mp4', url: tg, direct: true }, corsHeaders);
+  }
+
+  if (!nodirect && type === 'tv' && season && episode && (itemId === '65334' || /miraculous/i.test(title))) {
+    const links = await miraculousList(env);
+    if (links && links.some(l => l.season === season && l.episode === episode)) {
+      const downHit = await cacheGet('mira/down/' + season + 'x' + episode);
+      if (!downHit) {
+        return jsonResponse({
+          ok: true, type: 'hls', direct: true,
+          url: new URL(url).origin + '/api/miraculous?season=' + season + '&episode=' + episode
+        }, corsHeaders);
+      }
+    }
   }
 
   const cacheKey = 'play/v1/' + (anime ? 'anime' : type) + '/' + encodeURIComponent(normTitle(title)) + '/' + (year || 0) + '/' + (season || 0) + '/' + (episode || 0);

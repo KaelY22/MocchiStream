@@ -304,8 +304,10 @@ async function playOwnPlayer(stream, title, resumeAt) {
     } else if (stream.direct && currentPlayBase) {
       stream.retried = true;
       destroyOwnPlayer();
-      showToast('La fuente de Telegram falló, buscando otra...', false);
-      fetch(`${API_BASE}/play?${currentPlayBase}`)
+      showToast('La fuente directa falló, buscando otra...', false);
+      const retryParams = new URLSearchParams(currentPlayBase);
+      retryParams.set('nodirect', '1');
+      fetch(`${API_BASE}/play?${retryParams}`)
         .then(res => res.json())
         .then(data => {
           if (data && data.ok && data.url) {
@@ -357,8 +359,8 @@ async function playOwnPlayer(stream, title, resumeAt) {
   if (stream.type === 'hls' && HlsLib && HlsLib.isSupported()) {
     if (hlsInstance) hlsInstance.destroy();
     hlsInstance = new HlsLib({
-      xhrSetup: (xhr, url) => xhr.open('GET', proxyUrl(url, stream.referer), true),
-      fetchSetup: (ctx, init) => new Request(proxyUrl(ctx.url, stream.referer), init),
+      xhrSetup: (xhr, url) => xhr.open('GET', url.startsWith(API_BASE) ? url : proxyUrl(url, stream.referer), true),
+      fetchSetup: (ctx, init) => new Request(ctx.url.startsWith(API_BASE) ? ctx.url : proxyUrl(ctx.url, stream.referer), init),
       manifestLoadingTimeOut: 10000,
       levelLoadingTimeOut: 10000,
       fragLoadingTimeOut: 8000,

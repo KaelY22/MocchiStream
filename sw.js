@@ -1,4 +1,4 @@
-const CACHE = 'mocchi-v57';
+const CACHE = 'mocchi-v59';
 const ASSETS = [
   '/',
   '/index.html',
