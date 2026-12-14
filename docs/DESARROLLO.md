@@ -7,7 +7,7 @@
 
 ## Qué es
 
-Web app de streaming (catálogo TMDB) que reproduce en **reproductor propio sin anuncios**. Prioridad de fuentes: **Telegram** (links subidos por el bot al canal) y, si no hay, scrapers (Pelispedia, PelisPlusHD, Monoschinos, LaTAnime). Fallback a iframe cuando la fuente no se puede resolver. Incluye admin privado, playlists, cuentas con sesiones y sincronización de listas.
+Web app de streaming (catálogo TMDB) que reproduce en **reproductor propio sin anuncios**. Prioridad de fuentes: **Telegram** (links subidos por el bot al canal) y, si no hay, scrapers (Pelispedia, PelisPlusHD, Monoschinos). Fallback a iframe cuando la fuente no se puede resolver. Incluye admin privado, playlists, cuentas con sesiones y sincronización de listas.
 
 **URL**: `https://mocchi-stream.pages.dev`
 **Worker**: `mocchistream` (`mocchistream.kael-iv22.workers.dev`)
@@ -126,7 +126,6 @@ Prioridad de reproducción: **Telegram primero**, luego scrapers.
 | Pelispedia | Pelis/series | Embeds vía `/vidurl/` (POW + AES-CBC) |
 | PelisPlusHD | Pelis/series | Scraper de búsqueda + embeds |
 | Monoschinos | Anime | Embeds `data-player` (base64). Temporadas como slugs aparte |
-| LaTAnime | Anime | Igual que Monoschinos; slugs con número de temporada |
 
 Match de anime: además del título en español se consulta `original_name` de TMDB (fix para casos como "Attack on Titan" vs "Shingeki no Kyojin").
 ~~Cinecalidad~~ eliminado (todos sus dominios quedaron sin buscador funcional).

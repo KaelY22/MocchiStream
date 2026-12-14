@@ -2,7 +2,7 @@
 
 Reproductor y catálogo de streaming personal, **sin anuncios**, con portada curada, búsqueda universal y panel de administración privado.
 
-MocchiStream agrega contenido de varias fuentes (Pelispedia, PelisPlusHD, Monoschinos, LaTAnime) con catálogo TMDB, y prioriza los videos subidos a **Telegram** para reproducir sin anuncios en su **reproductor propio** (HLS/mp4 directo). Cuando una fuente no se puede resolver, cae a un iframe limpio.
+MocchiStream agrega contenido de varias fuentes (Pelispedia, PelisPlusHD, Monoschinos) con catálogo TMDB, y prioriza los videos subidos a **Telegram** para reproducir sin anuncios en su **reproductor propio** (HLS/mp4 directo). Cuando una fuente no se puede resolver, cae a un iframe limpio.
 
 - **Producción**: https://mocchi-stream.pages.dev
 - **API**: `mocchistream.kael-iv22.workers.dev`

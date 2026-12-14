@@ -55,6 +55,6 @@ PWA de streaming (anime/pelis/series) en producción. Memoria del proyecto: vive
 - SW no puede leer bodies opaque → reescribir respuestas cross-origin desde el SW es inviable.
 - **Params posicionales**: al quitar un argumento quedó `trySite(site, queries, season, episode, tipo)` con `type` cayendo en `deadline` → **todo devolvía `{ok:false}` sin error de sintaxis**. Tocar firmas = revisar todas las llamadas.
 - **El caché de fallos (120 s) enmascara el debug**: `nocache`/`trace` deben bypassar `cacheGet` antes de diagnosticar.
-- **LaTAnime bloquea el ASN de CF Workers** en todo (probado con headers completos) → inútil desde el worker. **Monoschinos es la única fuente anime viva.**
+- **LaTAnime eliminada del código (12-14)**: 403 por ASN de CF Workers en todo, inútil desde el worker. **Monoschinos es la única fuente anime.**
 - **Seguridad del proxy**: un `/api/proxy` sin lista es open proxy → `assertSafeUrl` + `STREAM_ALLOWED_HOSTS` (sufijos/wildcards) + bloqueo de rangos privados. SSRF fail-closed → `{ok:false}` → iframe. XSS de posters → `safeImg()` (URL http(s) + escape). `TMDB_KEY` vive como secret.
 - Torrentio/WebTorrent y `lolapp` (Flutter): explorados y **descartados por Kael**. No reintentar.

@@ -209,7 +209,7 @@ const STREAM_ALLOWED_HOSTS = [
   'obeywish.com', 'asnwish.com', 'voe.sx', 'videoapp.zip', 'vidhidepro.com', 'vidhide.*', 'morencius.com', 'minochinos.com',
   'acek-cdn.com', 'dramiyos-cdn.com', 'cloudatacdn.com', 'pelispedia.is', 'pelispedia.mov',
   'seriesmetro.net', 'monoschinos.st',
-  'latanime.org', 'ok.ru', 'mp4upload.com', 'filemoon.sx', 'filemoon.top', 'filemoon.xyz',
+  'ok.ru', 'mp4upload.com', 'filemoon.sx', 'filemoon.top', 'filemoon.xyz',
   'filemoon.fun', 'mixdrop.*', 'miixdrop.top', 'mxdrop.to', 'mxdrop.top', 'mdy48tn97.com',
   'luluvid.com', 'luluvdo.com', 'dsvplay.com', 'n1mwq.org', 'hqq.tv', 'hqq.to', 'yourupload.com',
   'vidcache.net', 'pdrain.*', 'pelisplushd.bz', 't.me', 'telesco.pe', 'telegram.org',
@@ -218,7 +218,7 @@ const STREAM_ALLOWED_HOSTS = [
 
 const SITE_ALLOWED_HOSTS = [
   'pelispedia.is', 'pelispedia.mov',
-  'pelispedia.ink', 'seriesmetro.net', 'monoschinos.st', 'latanime.org', 'pelisplushd.bz',
+  'pelispedia.ink', 'seriesmetro.net', 'monoschinos.st', 'pelisplushd.bz',
   'miraculous.to',
 ];
 
@@ -688,32 +688,6 @@ function monoschinosEpisodeLinks(html) {
   return links;
 }
 
-function extractLatanimeItems(html) {
-  const items = [];
-  const re = /<a[^>]*href="([^"]*\/anime\/[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
-  let m;
-  while ((m = re.exec(html)) !== null) {
-    const block = m[2];
-    if (!block.includes('class="series"')) continue;
-    const titleMatch = block.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
-    if (!titleMatch) continue;
-    const title = decodeEntities(titleMatch[1].replace(/<[^>]*>/g, '')).trim();
-    if (!title) continue;
-    items.push({ title, url: m[1], type: 'tv', year: null });
-  }
-  return items;
-}
-
-function latanimeEpisodeLinks(html) {
-  const links = [];
-  const re = /href="([^"]*\/ver\/[^"]*?episodio-(\d+)[^"]*)"/gi;
-  let m;
-  while ((m = re.exec(html)) !== null) {
-    links.push({ url: m[1], season: 1, episode: parseInt(m[2]) });
-  }
-  return links;
-}
-
 function extractPelisplushdItems(html) {
   const items = [];
   const re = /<a[^>]*href="([^"]*)"[^>]*class="Posters-link[^"]*"[^>]*data-title="([^"]*)"/gi;
@@ -789,18 +763,6 @@ const SITES = {
       parse: extractMonoschinosItems,
       embeds: dataPlayerEmbeds,
       episodeLinks: monoschinosEpisodeLinks,
-      episodeUrl: (base) => base,
-      buildEpisodeUrl: buildAnimeEpisodeUrl,
-      hasEpisodes: true,
-      flatSeasons: true,
-    },
-    {
-      name: 'LaTAnime',
-      domains: ['latanime.org'],
-      searchPath: q => `/buscar?q=${encodeURIComponent(q)}`,
-      parse: extractLatanimeItems,
-      embeds: dataPlayerEmbeds,
-      episodeLinks: latanimeEpisodeLinks,
       episodeUrl: (base) => base,
       buildEpisodeUrl: buildAnimeEpisodeUrl,
       hasEpisodes: true,
