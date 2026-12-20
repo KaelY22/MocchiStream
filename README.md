@@ -1,123 +1,123 @@
 # MocchiStream
 
-Reproductor y catálogo de streaming personal, **sin anuncios**, con portada curada, búsqueda universal y panel de administración privado.
+Personal streaming player and catalog, **ad-free**, with a curated front page, universal search, and a private admin panel.
 
-MocchiStream agrega contenido de varias fuentes (Pelispedia, PelisPlusHD, Monoschinos) con catálogo TMDB, y prioriza los videos subidos a **Telegram** para reproducir sin anuncios en su **reproductor propio** (HLS/mp4 directo). Cuando una fuente no se puede resolver, cae a un iframe limpio.
+MocchiStream pulls content from several sources (Pelispedia, PelisPlusHD, Monoschinos) with a TMDB catalog, and prioritizes videos uploaded to **Telegram** so they play without ads in its **own player** (direct HLS/mp4). When a source cannot be resolved, it falls back to a clean iframe.
 
-- **Producción**: https://mocchi-stream.pages.dev
+- **Production**: https://mocchi-stream.pages.dev
 - **API**: `mocchistream.kael-iv22.workers.dev`
-- **Base de datos**: Cloudflare D1 (`mocchistream-db`)
-- **Plataforma**: Cloudflare Pages + Worker + D1
+- **Database**: Cloudflare D1 (`mocchistream-db`)
+- **Platform**: Cloudflare Pages + Worker + D1
 
 ---
 
-## Características
+## Features
 
-- **Portada (Selecciones)** con títulos curados y **Explorar** con 9 secciones (Películas, Series, Estrenos y 6 géneros, con animes separados).
-- **Secciones de Pelispedia** con deduplicación por título y badge de proveedor.
-- **Búsqueda universal** con acentos normalizados y filtros por tipo.
-- **Reproductor propio sin anuncios** para las fuentes compatibles (HLS vía worker) con fallback a iframe.
-- **Detalle full-screen**: póster, sinopsis, temporadas con pestañas, episodios clicables y compartir.
-- **Guardados**: Favoritos, Historial (máx. 40) y Ver después, sincronizados entre dispositivos con cuenta.
-- **Playlists** públicas con portada, orden por fecha de estreno y editor en el panel admin.
-- **PWA instalable** + pull-to-refresh en la portada.
-- **Descargas**: mp4 y HLS directo a disco sin pasar por RAM (StreamSaver.js local); por capítulo en series.
-- **Panel de administración privado**: categorías personalizadas, catálogo, perfil, playlists y enlaces de descarga por capítulo.
-- **Telegram como CDN**: los videos subidos al canal se reproducen sin anuncios antes que cualquier scraper.
+- **Front page (Selections)** with curated titles and **Explore** with 9 sections (Movies, Series, Releases and 6 genres, with anime kept separate).
+- **Pelispedia sections** with title deduplication and provider badge.
+- **Universal search** with normalized accents and type filters.
+- **Own ad-free player** for compatible sources (HLS via worker) with iframe fallback.
+- **Full-screen detail view**: poster, synopsis, seasons with tabs, clickable episodes and share.
+- **Saved items**: Favorites, History (max 40) and Watch later, synced across devices with an account.
+- **Playlists** public with cover, ordered by release date, and an editor in the admin panel.
+- **Installable PWA** + pull-to-refresh on the front page.
+- **Downloads**: mp4 and HLS directly to disk without going through RAM (local StreamSaver.js); per episode in series.
+- **Private admin panel**: custom categories, catalog, profile, playlists and download links per episode.
+- **Telegram as CDN**: videos uploaded to the channel play without ads before any scraper.
 
 ---
 
 ## Stack
 
-| Herramienta | Uso |
+| Tool | Use |
 |---|---|
-| HTML + CSS + JS vanilla | Frontend, ES modules sin build (sin frameworks) |
-| hls.js 1.7.0 (local) | Reproductor HLS propio |
-| Cloudflare Pages | Deploy del frontend |
-| Cloudflare Worker | API de catálogo, búsqueda, stream y proxy |
-| Cloudflare D1 | Metadatos, categorías personalizadas, perfil y caché |
+| Vanilla HTML + CSS + JS | Frontend, ES modules without build (no frameworks) |
+| hls.js 1.7.0 (local) | Own HLS player |
+| Cloudflare Pages | Frontend deploy |
+| Cloudflare Worker | Catalog, search, stream and proxy API |
+| Cloudflare D1 | Metadata, custom categories, profile and cache |
 
-Sin CDNs para tipografías ni iconos: todo vive local (`css/fonts/`), pensado para rendimiento y disponibilidad.
+No CDNs for fonts or icons: everything lives locally (`css/fonts/`), designed for performance and availability.
 
-## Puesta en marcha
+## Getting started
 
-El frontend no requiere build: abre `index.html` o sírvelo estático.
+The frontend needs no build: open `index.html` or serve it statically.
 
-Para la API:
+For the API:
 
 ```bash
-# Deploy del Worker
+# Deploy the Worker
 wrangler deploy
 
-# Deploy del frontend a Pages
+# Deploy the frontend to Pages
 wrangler pages deploy . --project-name=mocchi-stream
 ```
 
-La configuración del worker (binding D1, secretos) vive en `wrangler.toml`. El panel de admin se autentica con `ADMIN_PASSWORD` (secreto) y solo el usuario `ADMIN_USERNAME` (default `kael`) obtiene rol de admin; el bot de Telegram usa `TG_BOT_SECRET` para escribir enlaces de descarga.
+The worker configuration (D1 binding, secrets) lives in `wrangler.toml`. The admin panel authenticates with `ADMIN_PASSWORD` (secret) and only the user `ADMIN_USERNAME` (default `kael`) gets the admin role; the Telegram bot uses `TG_BOT_SECRET` to write download links.
 
-> Los detalles de extracción de streams, hosts soportados, caché y el historial técnico están en `docs/DESARROLLO.md`.
+> Details on stream extraction, supported hosts, caching and technical history are in `docs/DESARROLLO.md`.
 
 ---
 
-## Estructura
+## Structure
 
 ```
-├── index.html            MPA: Explorar (secciones + scroll infinito)
-├── buscar.html           Resultados de búsqueda (?q=)
-├── categorias.html       Categorías (?cat=peliculas|series|anime|kdrama)
-├── favoritos.html        Favoritos
-├── ver-despues.html      Ver después
-├── historial.html        Historial
-├── playlist.html         Playlists públicas
-├── detalle.html          Detalle (?id=&type=)
-├── ver.html              Reproductor (?id=&season=&episode=)
-├── admin.html            Panel privado
+├── index.html            MPA: Explore (sections + infinite scroll)
+├── buscar.html           Search results (?q=)
+├── categorias.html       Categories (?cat=peliculas|series|anime|kdrama)
+├── favoritos.html        Favorites
+├── ver-despues.html      Watch later
+├── historial.html        History
+├── playlist.html         Public playlists
+├── detalle.html          Detail (?id=&type=)
+├── ver.html              Player (?id=&season=&episode=)
+├── admin.html            Private panel
 ├── manifest.webmanifest  PWA (standalone)
 ├── sw.js                 Service worker
 ├── css/
-│   ├── style.css         Diseño dark + tema claro con tokens
+│   ├── style.css         Dark design + light theme with tokens
 │   ├── fonts-material.css
-│   └── fonts/            Inter y Material Symbols (locales)
+│   └── fonts/            Inter and Material Symbols (local)
 ├── js/
-│   ├── utils.js          API base, helpers, toasts, persistencia
-│   ├── catalog.js        Favoritos/historial, cards, tipos
-│   ├── header.js         Tema, sidebar (menú), búsqueda, install, SW
-│   ├── home.js           Portada, secciones, scroll infinito
-│   ├── library.js        Listas por tipo (favs/wl/hist)
-│   ├── detail.js         Detalle, temporadas, episodios, compartir
-│   ├── player.js         Reproductor propio / iframe + fuentes
-│   ├── app*.js           Boots por página (app, app-search, app-cat, app-lib, app-playlist, app-detail, app-ver)
-│   └── admin.js          Panel admin
+│   ├── utils.js          API base, helpers, toasts, persistence
+│   ├── catalog.js        Favorites/history, cards, types
+│   ├── header.js         Theme, sidebar (menu), search, install, SW
+│   ├── home.js           Front page, sections, infinite scroll
+│   ├── library.js        Lists by type (favs/wl/hist)
+│   ├── detail.js         Detail, seasons, episodes, share
+│   ├── player.js         Own player / iframe + sources
+│   ├── app*.js           Boots per page (app, app-search, app-cat, app-lib, app-playlist, app-detail, app-ver)
+│   └── admin.js          Admin panel
 └── worker/
-    ├── worker.js         API del Worker
-    └── wrangler.toml     Configuración del deploy
+    ├── worker.js         Worker API
+    └── wrangler.toml     Deploy configuration
 ```
 
-## API del Worker
+## Worker API
 
-| Endpoint | Qué hace |
+| Endpoint | What it does |
 |---|---|
-| `/api/search?q=` | Búsqueda en TMDB |
-| `/api/sections` · `/api/mainpage?section=&page=` | Portada y secciones |
-| `/api/details` | Detalle + episodios + enlaces de descarga |
-| `/api/play?title=&type=&year=&season=&episode=&anime=&id=` | Fuente: Telegram primero, luego scrapers |
-| `/api/tg-download?item_id=` | Resuelve el link de Telegram a CDN directo |
-| `/api/stream?url=` | Resuelve embed → m3u8/mp4 para el reproductor propio |
-| `/api/proxy?url=&ref=` | Passthrough del stream con retries y CORS |
-| `/api/miraculous?season=&episode=` | Episodios de Miraculous (HLS con audio latino, sin anuncios) |
-| `/api/playlists` · `/api/playlists/{id}` | Playlists públicas |
-| `/api/auth/*` | Registro, login, logout y sesión |
-| `/api/sync/*` | Sincronización de favoritos, historial y Ver después |
-| `/api/admin/*` | Gestión privada (protegido con `X-Admin-Password`) |
+| `/api/search?q=` | Search on TMDB |
+| `/api/sections` · `/api/mainpage?section=&page=` | Front page and sections |
+| `/api/details` | Detail + episodes + download links |
+| `/api/play?title=&type=&year=&season=&episode=&anime=&id=` | Source: Telegram first, then scrapers |
+| `/api/tg-download?item_id=` | Resolves the Telegram link to a direct CDN URL |
+| `/api/stream?url=` | Resolves embed → m3u8/mp4 for the own player |
+| `/api/proxy?url=&ref=` | Stream passthrough with retries and CORS |
+| `/api/miraculous?season=&episode=` | Miraculous episodes (HLS with Latin audio, no ads) |
+| `/api/playlists` · `/api/playlists/{id}` | Public playlists |
+| `/api/auth/*` | Register, login, logout and session |
+| `/api/sync/*` | Sync of favorites, history and Watch later |
+| `/api/admin/*` | Private management (protected by `X-Admin-Password`) |
 
 ---
 
-## Documentación
+## Documentation
 
-- **`docs/DESARROLLO.md`** — arquitectura interna: proveedores, extracción de streams, caché, D1 y lecciones técnicas.
+- **`docs/DESARROLLO.md`** — internal architecture: providers, stream extraction, caching, D1 and technical lessons.
 
-## Licencia
+## License
 
-MIT — ver [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
 
-> Hecho con la ayuda de un compañero de código IA. ✨
+> Made with the help of an AI coding companion. ✨

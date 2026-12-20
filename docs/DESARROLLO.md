@@ -1,13 +1,13 @@
-# MocchiStream — Documentación técnica
+# MocchiStream — Technical documentation
 
-> Sistema de streaming personal — Cloudflare Pages + Worker con D1.
-> README de uso interno (para Kael).
+> Personal streaming system — Cloudflare Pages + Worker with D1.
+> Internal usage README (for Kael).
 
 ---
 
-## Qué es
+## What it is
 
-Web app de streaming (catálogo TMDB) que reproduce en **reproductor propio sin anuncios**. Prioridad de fuentes: **Telegram** (links subidos por el bot al canal) y, si no hay, scrapers (Pelispedia, PelisPlusHD, Monoschinos). Fallback a iframe cuando la fuente no se puede resolver. Incluye admin privado, playlists, cuentas con sesiones y sincronización de listas.
+Streaming web app (TMDB catalog) that plays in its **own ad-free player**. Source priority: **Telegram** (links uploaded by the bot to the channel) and, if there is none, scrapers (Pelispedia, PelisPlusHD, Monoschinos). Falls back to iframe when the source cannot be resolved. Includes private admin, playlists, accounts with sessions and list synchronization.
 
 **URL**: `https://mocchi-stream.pages.dev`
 **Worker**: `mocchistream` (`mocchistream.kael-iv22.workers.dev`)
@@ -17,133 +17,133 @@ Web app de streaming (catálogo TMDB) que reproduce en **reproductor propio sin 
 
 ## Stack
 
-- Frontend: HTML + CSS + JS vanilla, **ES modules sin build** (sin TypeScript, sin frameworks)
-- Deploy: Cloudflare Pages (`mocchi-stream`) + Worker (`mocchistream`) con D1
-- Reproductor: `hls.min.js` 1.7.0 local — HLS propio vía worker `/api/stream` + `/api/proxy`
-- Fuentes tipográficas y de iconos LOCALES (`css/fonts/`) — sin CDNs
-- PWA: manifest + service worker + iconos generados
+- Frontend: vanilla HTML + CSS + JS, **ES modules without build** (no TypeScript, no frameworks)
+- Deploy: Cloudflare Pages (`mocchi-stream`) + Worker (`mocchistream`) with D1
+- Player: local `hls.min.js` 1.7.0 — own HLS via worker `/api/stream` + `/api/proxy`
+- Font and icon sources LOCAL (`css/fonts/`) — no CDNs
+- PWA: manifest + service worker + generated icons
 
 ---
 
-## Estructura
+## Structure
 
 ```
 MocchiStream/
-├── index.html            → MPA: Explorar (secciones + scroll infinito)
-├── buscar.html           → Resultados de búsqueda (?q=)
-├── categorias.html       → Categorías (?cat=peliculas|series|anime|kdrama)
-├── favoritos.html        → Favoritos
-├── ver-despues.html      → Ver después
-├── historial.html        → Historial
-├── playlist.html         → Playlists (próximamente)
-├── detalle.html          → Detalle full-screen (?id=&type=)
-├── ver.html              → Reproductor (?id=&season=&episode=)
-├── admin.html            → Panel privado (/admin, redirect 308)
+├── index.html            → MPA: Explore (sections + infinite scroll)
+├── buscar.html           → Search results (?q=)
+├── categorias.html       → Categories (?cat=peliculas|series|anime|kdrama)
+├── favoritos.html        → Favorites
+├── ver-despues.html      → Watch later
+├── historial.html        → History
+├── playlist.html         → Playlists (coming soon)
+├── detalle.html          → Full-screen detail (?id=&type=)
+├── ver.html              → Player (?id=&season=&episode=)
+├── admin.html            → Private panel (/admin, 308 redirect)
 ├── manifest.webmanifest  → PWA (standalone)
 ├── sw.js                 → Service worker (CACHE=mocchi-v35)
 ├── css/
-│   ├── style.css         → Diseño oscuro + tema claro (tokens, glass solo en capa funcional)
+│   ├── style.css         → Dark design + light theme (tokens, glass only in the functional layer)
 │   ├── fonts-material.css
 │   └── fonts/            → inter-var.woff2 + material-symbols (subset)
 ├── icons/                → icon-192.png, icon-512.png, profile.png (logo)
 ├── js/
 │   ├── utils.js          → API_BASE, STORAGE_VERSION (v6), esc, showToast, loadLS/saveLS
 │   ├── catalog.js        → favs/history/watchLater, cardHtml, itemKey
-│   ├── header.js         → tema claro/oscuro, sidebar (menú), búsqueda Enter, install, SW
-│   ├── home.js           → Explorar, secciones, scroll infinito, continuar viendo
-│   ├── library.js        → render por tipo (favs/wl/hist)
-│   ├── detail.js         → detalle full-screen, temporadas, episodios, compartir
-│   ├── player.js         → reproductor propio/iframe + fuentes + ajustes
-│   ├── app.js            → boot Explorar, PTR, deep link ?t=
-│   ├── app-search.js     → boot búsqueda (?q=)
-│   ├── app-cat.js        → boot categorías (?cat=) + scroll infinito
-│   ├── app-lib.js        → boot biblioteca (data-kind)
-│   ├── app-playlist.js   → boot playlist
-│   ├── app-detail.js     → boot detalle
-│   ├── app-ver.js        → boot reproductor
-│   └── admin.js          → panel admin
+│   ├── header.js         → light/dark theme, sidebar (menu), Enter search, install, SW
+│   ├── home.js           → Explore, sections, infinite scroll, continue watching
+│   ├── library.js        → render by type (favs/wl/hist)
+│   ├── detail.js         → full-screen detail, seasons, episodes, share
+│   ├── player.js         → own player/iframe + sources + settings
+│   ├── app.js            → Explore boot, PTR, deep link ?t=
+│   ├── app-search.js     → search boot (?q=)
+│   ├── app-cat.js        → categories boot (?cat=) + infinite scroll
+│   ├── app-lib.js        → library boot (data-kind)
+│   ├── app-playlist.js   → playlist boot
+│   ├── app-detail.js     → detail boot
+│   ├── app-ver.js        → player boot
+│   └── admin.js          → admin panel
 └── worker/
-    └── worker.js         → Worker (V4, proveedor único Pelispedia)
+    └── worker.js         → Worker (V4, single provider Pelispedia)
 ```
 
 ---
 
-## Funcionalidades
+## Features
 
 ### Frontend
-- **Selecciones** = inicio (títulos curados por Kael) + **Explorar** = todo el contenido (secciones: Películas, Series, Estrenos + géneros, con animes separados)
-- Secciones de **Pelispedia** con badge de proveedor (`.sb-pelispedia`) y scroll horizontal infinito
-- **Búsqueda universal** con acentos normalizados, filtros por tipo (Todo/Películas/Series)
-- **Detalle full-screen**: póster, sinopsis, temporadas con pestañas, episodios clicables, compartir (`navigator.share` + deep link `?t=`)
-- **Sheet de fuentes** inferior con tags: `⚡ Sin anuncios` (player propio), `Externa` (va a iframe), `Trailer`, `recomendada`
-- **Guardados**: Favoritos / Historial (máx 40) / Ver después (`ms_watchlater`)
-- **PWA instalable** + botón "Instalar app" + **pull-to-refresh** en portada
-- Descarga por capítulo cuando el admin la define; capítulos "solo descarga" sin streaming
-- Cards con badge de tipo (Película/Serie/Anime) y badge de fuente
+- **Selections** = home (titles curated by Kael) + **Explore** = all content (sections: Movies, Series, Releases + genres, with anime kept separate)
+- **Pelispedia** sections with provider badge (`.sb-pelispedia`) and infinite horizontal scroll
+- **Universal search** with normalized accents, filters by type (All/Movies/Series)
+- **Full-screen detail**: poster, synopsis, seasons with tabs, clickable episodes, share (`navigator.share` + deep link `?t=`)
+- Bottom **sources sheet** with tags: `⚡ No ads` (own player), `External` (goes to iframe), `Trailer`, `recommended`
+- **Saved items**: Favorites / History (max 40) / Watch later (`ms_watchlater`)
+- **Installable PWA** + "Install app" button + **pull-to-refresh** on the front page
+- Download per episode when the admin defines it; "download only" episodes without streaming
+- Cards with type badge (Movie/Series/Anime) and source badge
 
-### Reproductor propio (V4.3)
-- El worker resuelve embed→m3u8/mp4 (`/api/stream`) y el frontend reproduce en `<video>` con hls.js (sin anuncios del proveedor)
-- **Hosts FAST** (player propio): vimeos.net, vimeos.zip, goodstream.one, hlswish.com, uqload.*, vidcache.net, mp4upload.com, doodstream, filemoon, mixdrop, voe… — lista en `STREAM_ALLOWED_HOSTS`
-- **Fallback**: si ninguna fuente FAST funciona → iframe con toast. El match de embeds usa rank (los `-1` van a iframe)
-- `/api/proxy`: passthrough con Range/UA/Referer/retries/CORS, allowlist `STREAM_ALLOWED_HOSTS` (403 fuera de lista, bloquea rangos privados)
-- ⚠️ Los embeds actuales de pelispedia son morencius/hglink/voe (no FAST) → hoy todo cae a iframe con anuncios. Pendiente: extractor morencius con token fresco o proveedor con hosts FAST.
+### Own player (V4.3)
+- The worker resolves embed→m3u8/mp4 (`/api/stream`) and the frontend plays it in `<video>` with hls.js (no provider ads)
+- **FAST hosts** (own player): vimeos.net, vimeos.zip, goodstream.one, hlswish.com, uqload.*, vidcache.net, mp4upload.com, doodstream, filemoon, mixdrop, voe… — list in `STREAM_ALLOWED_HOSTS`
+- **Fallback**: if no FAST source works → iframe with a toast. The embed match uses rank (the `-1` go to iframe)
+- `/api/proxy`: passthrough with Range/UA/Referer/retries/CORS, allowlist `STREAM_ALLOWED_HOSTS` (403 outside the list, blocks private ranges)
+- ⚠️ Current pelispedia embeds are morencius/hglink/voe (not FAST) → today everything falls back to iframe with ads. Pending: morencius extractor with a fresh token or a provider with FAST hosts.
 
-### Admin (`/admin`, acceso privado — doble tap en avatar)
-- **Catálogo**: busca y agrega/quita items a categorías personalizadas (tabla `movie_metadata`)
-- **Mis categorías**: filas expandibles con conteo, mini-poster, eliminar
-- **Perfil**: avatar + contraseña admin
-- **Enlaces de descarga por capítulo** (serie): upsert por temporada/capítulo, capítulos personalizados, eliminar (tabla `episode_metadata`)
-- **Stats + purga de caché**: reales vía tabla `cache_keys` (NOTA: `caches.default.keys()` NO existe en Workers)
+### Admin (`/admin`, private access — double tap on the avatar)
+- **Catalog**: search and add/remove items from custom categories (table `movie_metadata`)
+- **My categories**: expandable rows with count, mini-poster, delete
+- **Profile**: avatar + admin password
+- **Download links per episode** (series): upsert by season/episode, custom episodes, delete (table `episode_metadata`)
+- **Stats + cache purge**: real via the `cache_keys` table (NOTE: `caches.default.keys()` does NOT exist in Workers)
 
 ---
 
-## API del worker (`worker.js`)
+## Worker API (`worker.js`)
 
-| Endpoint | Método | Qué hace |
+| Endpoint | Method | What it does |
 |---|---|---|
-| `/api/search?q=` | GET | Búsqueda en TMDB (caché `search/v5`, TTL 300s) |
-| `/api/sections` | GET | Lista de secciones de portada |
-| `/api/mainpage?section=&page=` | GET | Portada/secciones (caché `home/v10`) |
-| `/api/details` | GET | Detalle película/serie + episodios + download_links (fusión D1) |
-| `/api/play?title=&type=&year=&season=&episode=&anime=&id=` | GET | Fuente de reproducción. **Primero Telegram** (si el item tiene link subido) → directo mp4 sin anuncios; si no, scrapers. Devuelve `{ok,type,url}` o `{ok:false,iframe}` |
-| `/api/tg-download?item_id=` | GET | Resuelve el link de Telegram a CDN directo |
-| `/api/stream?url=` | GET | Resuelve embed→m3u8/mp4 para el player propio (fast-fail IFRAME_ONLY, re-extrae hasta 4x) |
-| `/api/proxy?url=&ref=` | GET | Passthrough del stream (Range/UA/Referer/retries/CORS, allowlist) |
-| `/api/playlists` · `/api/playlists/{id}` | GET | Playlists públicas |
-| `/api/auth/register` · `login` · `logout` · `me` | POST/GET | Sesiones con token (expira a 30 días). Rate-limit: login 10/15 min, registro 5/h por IP |
-| `/api/sync/{all,favorites,history,watch-later}` | GET/POST/DELETE | Sincronización de listas del usuario |
-| `/api/admin/*` | GET/POST/DELETE | avatar, download-links, stats, cache/purge, playlists (auth `X-Admin-Password` o `X-Bot-Secret`) |
+| `/api/search?q=` | GET | Search on TMDB (cache `search/v5`, TTL 300s) |
+| `/api/sections` | GET | List of front-page sections |
+| `/api/mainpage?section=&page=` | GET | Front page/sections (cache `home/v10`) |
+| `/api/details` | GET | Movie/series detail + episodes + download_links (D1 merge) |
+| `/api/play?title=&type=&year=&season=&episode=&anime=&id=` | GET | Playback source. **Telegram first** (if the item has an uploaded link) → direct mp4 without ads; otherwise scrapers. Returns `{ok,type,url}` or `{ok:false,iframe}` |
+| `/api/tg-download?item_id=` | GET | Resolves the Telegram link to a direct CDN URL |
+| `/api/stream?url=` | GET | Resolves embed→m3u8/mp4 for the own player (IFRAME_ONLY fast-fail, re-extracts up to 4x) |
+| `/api/proxy?url=&ref=` | GET | Stream passthrough (Range/UA/Referer/retries/CORS, allowlist) |
+| `/api/playlists` · `/api/playlists/{id}` | GET | Public playlists |
+| `/api/auth/register` · `login` · `logout` · `me` | POST/GET | Sessions with token (expires in 30 days). Rate-limit: login 10/15 min, registration 5/h per IP |
+| `/api/sync/{all,favorites,history,watch-later}` | GET/POST/DELETE | User list synchronization |
+| `/api/admin/*` | GET/POST/DELETE | avatar, download-links, stats, cache/purge, playlists (auth `X-Admin-Password` or `X-Bot-Secret`) |
 
-Todo el bloque de admin exige `X-Admin-Password` (variable `ADMIN_PASSWORD`). 401 verificado.
-Caché con `caches.default` — **SIEMPRE con CORS** en cachePut, y **borrar también la fila de `cache_keys`** al invalidar (si no, el purge reporta fallos). `/api/details` y `/api/links` TTL 10 min; `/api/stream` TTL 5 min con re-verificación al servir (auto-curación). Los fallos de `/api/play` se cachean 120 s para no re-scrapear en bucle.
+The whole admin block requires `X-Admin-Password` (variable `ADMIN_PASSWORD`). 401 verified.
+Cache with `caches.default` — **ALWAYS with CORS** in cachePut, and **also delete the `cache_keys` row** when invalidating (otherwise the purge reports failures). `/api/details` and `/api/links` TTL 10 min; `/api/stream` TTL 5 min with re-verification on serve (self-healing). `/api/play` failures are cached for 120 s to avoid re-scraping in a loop.
 
-### Proveedores
-Prioridad de reproducción: **Telegram primero**, luego scrapers.
+### Providers
+Playback priority: **Telegram first**, then scrapers.
 
-| Proveedor | Uso | Detalle |
+| Provider | Use | Detail |
 |---|---|---|
-| Telegram (canal) | **Prioridad** | Si el item tiene link subido vía bot → mp4 directo sin anuncios |
-| Pelispedia | Pelis/series | Embeds vía `/vidurl/` (POW + AES-CBC) |
-| PelisPlusHD | Pelis/series | Scraper de búsqueda + embeds |
-| Monoschinos | Anime | Embeds `data-player` (base64). Temporadas como slugs aparte |
+| Telegram (channel) | **Priority** | If the item has a link uploaded via bot → direct mp4 without ads |
+| Pelispedia | Movies/series | Embeds via `/vidurl/` (POW + AES-CBC) |
+| PelisPlusHD | Movies/series | Search scraper + embeds |
+| Monoschinos | Anime | Embeds `data-player` (base64). Seasons as separate slugs |
 
-Match de anime: además del título en español se consulta `original_name` de TMDB (fix para casos como "Attack on Titan" vs "Shingeki no Kyojin").
-~~Cinecalidad~~ eliminado (todos sus dominios quedaron sin buscador funcional).
+Anime match: besides the Spanish title, TMDB `original_name` is queried (fix for cases like "Attack on Titan" vs "Shingeki no Kyojin").
+~~Cinecalidad~~ removed (all its domains ended up without a working search).
 
 ---
 
 ## D1 (mocchistream-db)
 
-- `movie_metadata` — metadatos personalizados (external_url, title, custom_category, poster…)
+- `movie_metadata` — custom metadata (external_url, title, custom_category, poster…)
 - `episode_metadata` — PK `(series_url, season, episode)`: name, download_link, is_custom, updated_at
-- `download_links` — PK `(item_id, type, season, episode)`: links de Telegram subidos por el bot
+- `download_links` — PK `(item_id, type, season, episode)`: Telegram links uploaded by the bot
 - `config` — key/value (avatar)
-- `cache_keys` — claves cacheadas para stats/purge
-- `users` · `sessions` (+`expires_at`, 30 días) — cuentas y sesiones
-- `user_favorites` · `user_history` (+`anime`) · `user_watch_later` — listas sincronizadas
-- `playlists` · `playlist_items` — playlists públicas
-- `rate_limits` — contador de intentos por IP/ventana (login/registro)
-- `tg_state` — estado conversacional del bot de Telegram
+- `cache_keys` — cached keys for stats/purge
+- `users` · `sessions` (+`expires_at`, 30 days) — accounts and sessions
+- `user_favorites` · `user_history` (+`anime`) · `user_watch_later` — synchronized lists
+- `playlists` · `playlist_items` — public playlists
+- `rate_limits` — attempt counter per IP/window (login/registration)
+- `tg_state` — conversational state of the Telegram bot
 
 ---
 
@@ -153,28 +153,28 @@ Match de anime: además del título en español se consulta `original_name` de T
 # Worker
 CLOUDFLARE_ACCOUNT_ID=b7ccd04fa7c5cd02effd43406b25e4a7 CLOUDFLARE_API_TOKEN=<token> wrangler deploy
 
-# Pages — SIEMPRE desde copia limpia SIN worker/ ni wrangler.toml (el código fuente no debe servirse como asset)
+# Pages — ALWAYS from a clean copy WITHOUT worker/ or wrangler.toml (source code must not be served as an asset)
 rsync -a --exclude worker --exclude wrangler.toml --exclude .git --exclude .wrangler --exclude docs --exclude README.md --exclude LICENSE . /tmp/opencode/mocchi-pages/
 CLOUDFLARE_ACCOUNT_ID=b7ccd04fa7c5cd02effd43406b25e4a7 CLOUDFLARE_API_TOKEN=<token> wrangler pages deploy /tmp/opencode/mocchi-pages --project-name=mocchi-stream
 ```
 
-Tras deploys repetidos, verificar con cache-bust (`?v=$(date +%s)`) — el CDN sirve HTML viejo por minutos.
+After repeated deploys, verify with cache-bust (`?v=$(date +%s)`) — the CDN serves old HTML for minutes.
 
 ---
 
-## Estado actual (cierre 09-13)
+## Current status (09-13 close)
 
-- **En producción**: worker V4 (proveedor único Pelispedia, deploys 09-13 `3427de44`/`3a03654f`) + Pages `c2ab2462` (migración a Pelispedia)
-- **Player propio funciona para**: vimeos.net, vimeos.zip, goodstream.one, hlswish.com, uqload.* (badge `⚡ Sin anuncios`)
-- **iframe-only**: morencius, hglink/streamwish, voe, minochinos, vidhidepro, doodstream (+espejos), filelions
-- **Git**: HEAD = `fd956c8` (auditoría 09-11). Cambios post-`fd956c8` SIN commitear (migración Pelispedia + limpieza 09-13) — **preguntar a Kael antes de subir**
+- **In production**: worker V4 (single provider Pelispedia, 09-13 deploys `3427de44`/`3a03654f`) + Pages `c2ab2462` (Pelispedia migration)
+- **Own player works for**: vimeos.net, vimeos.zip, goodstream.one, hlswish.com, uqload.* (badge `⚡ No ads`)
+- **iframe-only**: morencius, hglink/streamwish, voe, minochinos, vidhidepro, doodstream (+mirrors), filelions
+- **Git**: HEAD = `fd956c8` (09-11 audit). Post-`fd956c8` changes UNCOMMITTED (Pelispedia migration + 09-13 cleanup) — **ask Kael before pushing**
 
-## Lecciones guardadas
+## Saved lessons
 
-- hls.js 1.5+: `xhrSetup(xhr, url)` — la URL es 2º argumento string; `fetchSetup` debe **devolver un `Request`**
-- Tokens de CDN (acek/dramiyos) **ligados al ASN** del que genera el embed → el worker (ASN datacenter) NO puede reproducir minochinos/vidhidepro
-- Packer Dean Edwards: el dict usa `\"` (comillas dobles escapadas) — restaurar backslash simple al desempaquetar
-- morencius (rebrand vidhide): el token `t=` del m3u8 caduca ~1.5h y el embed lo cachea → player propio solo viable con re-extracción de token fresco
-- hglink/streamwish: ofuscador custom que exige navegador completo (fingerprint/cookies) → imposible en Workers
-- voe.sx: anti-bot Altcha (PBKDF2 cost 10000) → requiere extractor dedicado, caro e inestable
-- Verificar con `curl -H "Origin: https://<site>.pages.dev"` los endpoints cacheados
+- hls.js 1.5+: `xhrSetup(xhr, url)` — the URL is the 2nd string argument; `fetchSetup` must **return a `Request`**
+- CDN tokens (acek/dramiyos) **tied to the ASN** that generates the embed → the worker (datacenter ASN) CANNOT play minochinos/vidhidepro
+- Dean Edwards packer: the dict uses `\"` (escaped double quotes) — restore a plain backslash when unpacking
+- morencius (vidhide rebrand): the `t=` token of the m3u8 expires in ~1.5h and the embed caches it → own player only viable with fresh token re-extraction
+- hglink/streamwish: custom obfuscator that requires a full browser (fingerprint/cookies) → impossible in Workers
+- voe.sx: Altcha anti-bot (PBKDF2 cost 10000) → requires a dedicated extractor, expensive and unstable
+- Verify cached endpoints with `curl -H "Origin: https://<site>.pages.dev"`
