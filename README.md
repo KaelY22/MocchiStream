@@ -58,9 +58,13 @@ Base: `https://mocchistream.kael-iv22.workers.dev/api` (configurable con `VITE_A
 
 ## Cuentas
 
-El primer admin se registra con usuario reservado (`ADMIN_USERNAME`, por defecto `kael`) y `adminPassword` igual al secreto `ADMIN_PASSWORD` del Worker. Sesiones de 30 días; contraseñas PBKDF2-SHA256 (100000 iteraciones).
+El primer admin se registra con usuario reservado (`ADMIN_USERNAME`, por defecto `kael`) y `adminPassword` igual al secreto `ADMIN_PASSWORD` del Worker. Sesiones de 30 días; contraseñas PBKDF2-SHA256 (100000 iteraciones). La cuenta admin `Kael` ya está registrada.
 
 Las listas (favoritos, ver después, historial) viven en localStorage y se sincronizan al iniciar sesión.
+
+## Estado (12-26)
+
+V2 desplegada y evaluada por Kael (8/10). Reproducción directa verificada para Miraculous (HLS) y anime vía Mixdrop/YourUpload (MP4); películas vía PelisPedia caen a iframe porque fastream bloquea el egress de Cloudflare Workers. Detalle completo de scraping, hosts y pendientes en `AGENTS.md`.
 
 ## Secretos del Worker
 
