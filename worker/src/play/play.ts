@@ -53,7 +53,6 @@ export async function handlePlay(url: URL, env: Env): Promise<PlayOutcome> {
         body: {
           ok: true,
           type: 'hls',
-          direct: true,
           url: url.origin + '/api/miraculous?season=' + season + '&episode=' + episode,
         },
       };
