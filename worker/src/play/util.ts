@@ -159,7 +159,13 @@ export function findStreamUrl(html: string): { type: 'hls' | 'mp4'; url: string 
   let m: RegExpExecArray | null;
   while ((m = m3u8Re.exec(html)) !== null) {
     const u = m[1].replace(/[;,)\]}'"]+$/, '');
-    if (!u.includes('test-videos') && !u.includes('bigbuckbunny') && !m3u8s.includes(u)) m3u8s.push(u);
+    if (
+      !u.includes('test-videos') &&
+      !u.includes('bigbuckbunny') &&
+      !u.includes('/taunt/promo/') &&
+      !m3u8s.includes(u)
+    )
+      m3u8s.push(u);
   }
   if (m3u8s.length) {
     const master = m3u8s.find((u) => /master[^/]*\.m3u8|index\.m3u8|playlist\.m3u8/i.test(u)) || m3u8s[0];
@@ -174,7 +180,12 @@ export function findStreamUrl(html: string): { type: 'hls' | 'mp4'; url: string 
     } catch {
       continue;
     }
-    if (!u.includes('test-videos') && !u.includes('bigbuckbunny') && !u.includes('trailer')) {
+    if (
+      !u.includes('test-videos') &&
+      !u.includes('bigbuckbunny') &&
+      !u.includes('trailer') &&
+      !u.includes('/taunt/promo/')
+    ) {
       return { type: 'mp4', url: u };
     }
   }

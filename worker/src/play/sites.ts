@@ -161,6 +161,44 @@ export function buildAnimeEpisodeUrl(base: string, _season: number, episode: num
   return `${m[1]}/ver/${slug}-episodio-${episode}`;
 }
 
+export function extractTioanimeItems(html: string): SiteItem[] {
+  const items: SiteItem[] = [];
+  const re = /<article class="anime">([\s\S]*?)<\/article>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const block = m[1];
+    const link = block.match(/<a[^>]+href="([^"]+)"/i);
+    const titleMatch = block.match(/<h3[^>]*class="title"[^>]*>([\s\S]*?)<\/h3>/i);
+    if (!link || !titleMatch) continue;
+    const title = decodeEntities(titleMatch[1].replace(/<[^>]*>/g, '')).trim();
+    if (!title) continue;
+    const type: 'movie' | 'tv' = /\/pelicula\//.test(link[1]) ? 'movie' : 'tv';
+    items.push({ title, url: link[1], type, year: null });
+  }
+  return items;
+}
+
+export function tioanimeEmbeds(html: string, pageUrl: string): string[] {
+  const out: string[] = [];
+  const block = html.match(/var\s+videos\s*=\s*(\[[\s\S]*?\]);/);
+  if (!block) return out;
+  try {
+    const list = JSON.parse(block[1]) as [string, string][];
+    for (const entry of list) {
+      const raw = entry && typeof entry[1] === 'string' ? entry[1] : '';
+      const u = resolveUrl(raw, pageUrl);
+      if (u && !out.includes(u)) out.push(u);
+    }
+  } catch {}
+  return out;
+}
+
+export function buildTioanimeEpisodeUrl(base: string, _season: number, episode: number): string | null {
+  const m = String(base).match(/^(https?:\/\/[^/]+)\/anime\/([^/?#]+)/);
+  if (!m) return null;
+  return `${m[1]}/ver/${m[2]}-${String(episode).padStart(2, '0')}`;
+}
+
 async function fetchSitePage(site: Site, path: string, timeout: number): Promise<{ html: string; base: string }> {
   let lastErr: unknown = null;
   for (const domain of site.domains) {
@@ -266,6 +304,16 @@ export const SITES = {
       embeds: (html: string) => dataPlayerEmbeds(html),
       episodeLinks: monoschinosEpisodeLinks,
       buildEpisodeUrl: buildAnimeEpisodeUrl,
+      hasEpisodes: true,
+      flatSeasons: true,
+    },
+    {
+      name: 'TioAnime',
+      domains: ['tioanime.com'],
+      searchPath: (q: string) => `/directorio?q=${encodeURIComponent(q)}`,
+      parse: extractTioanimeItems,
+      embeds: tioanimeEmbeds,
+      buildEpisodeUrl: buildTioanimeEpisodeUrl,
       hasEpisodes: true,
       flatSeasons: true,
     },

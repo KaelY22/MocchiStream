@@ -1,18 +1,18 @@
 # MocchiStream
 
-Streaming personal de películas, series y anime (solo anime de Monoschinos para series anime). Catálogo TMDB, cuentas propias, sync de biblioteca, playlists editoriales y reproducción con scrapers + proxy propios.
+Streaming personal de películas, series y anime (anime de Monoschinos y TioAnime). Catálogo TMDB, cuentas propias, sync de biblioteca, playlists editoriales y reproducción con scrapers + proxy propios.
 
 ## STATUS (2026-12-26)
 
 - **V2 rework completo y desplegado**: reescritura total de frontend y backend. v1 quedó en el tag `v1-legacy` (referencia temporal en `/tmp/opencode/ms/v1-ref/`; memoria vieja con `git show v1-legacy:AGENTS.md`).
-- **Kael probó la V2 y le dio 8/10 (12-26)**. Único pendiente real: **reparar el scraping de fuentes**; el resto queda cerrado salvo features futuras.
+- **Kael probó la V2 y le dio 8/10 (12-26)**. **Scraping saneado 12-26** (ver `ESTADO DEL SCRAPING`): solo quedan extractores/hosts vivos y funcionales desde el Worker; lo muerto/hard-gated se podó. Pendiente: fuente limpia de películas/series (hoy PelisPedia iframe; PelisPlusHD embed69 hard).
 - D1 remota limpiada 12-26: se conservaron `playlists` (8) y `playlist_items` (44); se borraron cuentas/sesiones/listas/historial/cachés viejas. Migraciones aplicadas: `0001_init.sql` (users, sessions, user_lists, user_history, rate_limits, cache_keys, download_links) y `0002_playlists.sql` (playlists, playlist_items con `IF NOT EXISTS`).
 - **Admin registrado**: usuario `Kael` (id 2, `is_admin=1`, creado 12-26 16:15 UTC) con la clave `ADMIN_PASSWORD` del Worker. Se puede entrar en `/admin`.
-- **Deploy actual (12-26)**: Worker version `ade447cb-658d-4859-9129-2234019f9cd7`; Pages deployment `47cd37d9` (assets `index-D9bV4IQD.js` / `index-BuFdx6ex.css`, SW `mocchi-v2-3`). Live: `https://mocchi-stream.pages.dev` · API `https://mocchistream.kael-iv22.workers.dev/api`.
-- Verificado en vivo: `/api/health` 2.0.0; catálogo/búsqueda/detalles/temporada; playlists (8); registro/login/logout/me; sync; admin/stats/cache/playlists; rutas SPA + redirects `.html`; headers (sin `X-Frame-Options`); `/api/play` Shrek → iframe PelisPedia; Black Clover s1e182 → mp4 directo Mixdrop; `/api/miraculous` HLS directo.
+- **Deploy actual (12-26)**: Worker version `ec245732-035c-4090-9c9a-f53f23d735b9`; Pages deployment `47cd37d9` (assets `index-D9bV4IQD.js` / `index-BuFdx6ex.css`, SW `mocchi-v2-3`; frontend sin cambios desde el scraping pass). Live: `https://mocchi-stream.pages.dev` · API `https://mocchistream.kael-iv22.workers.dev/api`.
+- Verificado en vivo: `/api/health` 2.0.0; catálogo/búsqueda/detalles/temporada; playlists (8); registro/login/logout/me; sync; admin/stats/cache/playlists; rutas SPA + redirects `.html`; headers (sin `X-Frame-Options`); `/api/play` Shrek → iframe PelisPedia; Black Clover s1e1 → YourUpload mp4 y s1e182 → Mixdrop/mp4upload mp4; Cyberpunk Edgerunners s1e1 (TioAnime) → mp4upload mp4; `/api/miraculous` HLS reproducido vía proxy.
 - **Fix auth 12-26**: PBKDF2 310k daba HTTP 500 en producción (excede el límite de CPU de Workers free); bajado a **100000** (`PBKDF2_ITERATIONS = 100000`, igual que v1) y `DUMMY_HASH` regenerado a 100k. Registro/login probados en vivo (201/401) y usuario de prueba borrado.
 - **Fixes del revisor aplicados**: migración 0002; tombstones + cola serializada en `library.ts` (sync propaga borrados, sin resurrecciones); `auth.tsx` sincroniza al montar con token guardado; `WatchPage` ignora respuestas viejas de `api.stream`; `removeHistory` limpia pendientes por temporada; descarga HLS escribe el segmento completo antes de `writer.write`; auth con hash dummy (sin timing enumeration) y rate-limit en `/auth/password`; `fetchSafe` con allowlist en redirects de extractores/engine; `IFRAME_HOSTS` valida iframes; proxy limita manifiestos a 2 MiB y valida `ref`.
-- **Límite de scraping conocido**: **fastream bloquea el egress de Cloudflare Workers** (tokens generados o usados por el Worker dan 403). Por eso PelisPedia/películas caen a iframe sandbox; animes con Mixdrop/YourUpload sí resuelven directo.
+- **Límite de scraping conocido**: **fastream bloquea el egress de Cloudflare Workers** (403) y uqload/savefiles sirven basura a IPs datacenter; por eso PelisPedia/películas caen a iframe sandbox. Animes resuelven directo en Mixdrop/YourUpload/mp4upload (Monoschinos) y TioAnime (YourUpload/mp4upload).
 
 ## STACK V2
 
@@ -50,33 +50,34 @@ Streaming personal de películas, series y anime (solo anime de Monoschinos para
 - `download.ts`: StreamSaver con `streamSaver.mitm='/saver/mitm.html'`; MP4 por stream directo o proxy; HLS elige variante mayor BANDWIDTH, rechaza `#EXT-X-KEY`/`MAP`/`BYTERANGE`; manifiestos `/api/...` directo y resto por proxy; bufferea segmento completo antes de escribir y aborta en error.
 - `AdminPage.tsx` (`/admin`): guard admin; pestañas Playlists (CRUD + añadir títulos vía `/api/search`), Estadísticas y Caché (purga por scope).
 
-## ESTADO DEL SCRAPING (12-26) — PENDIENTE
+## ESTADO DEL SCRAPING (12-26) — SANEADO
 
-Probado en vivo contra el Worker y con requests directas desde el laptop. Lo que funciona se verificó con URL real; lo demás cae a iframe o `{ok:false}`.
+Probado en vivo contra el Worker. Solo quedan extractores/hosts verificados o vivos; lo muerto o hard-gated se podó y cae a iframe.
 
-### Sitios
+### Sitios (`SITES` en `sites.ts`)
 
-- **Miraculous — FUNCIONA DIRECTO (HLS)**: `GET /api/miraculous?season=1&episode=1` devuelve 200, ~2060 B, `#EXTM3U` con 10 `EXT-X-MEDIA` absolutos en `ep-distribution.miraculous.to` y sin `CODECS`; el player reproduce. Cubre item 65334 o cualquier tv con título `/miraculous/i`.
-- **PelisPedia — BLOQUEADO por fastream, cae a iframe**: todos los embeds son wrapper `https://pelispedia.is/?trembed=...` que contiene `https://fastream.to/embed-<code>.html`; la página de fastream trae JS empaquetado `eval(function(p,a,c,k,e,d)...)` que al desempacar da un master `https://s40.fastream.to/hls2/.../master.m3u8?t=...&s=...&e=43200`. Desde el laptop (curl/WARP o ISP) el master responde 200 y HLS verifica (~494 KB/s), sin cookie ni referer obligatorio. **Desde Cloudflare Worker**: tokens obtenidos por el Worker y fetches del Worker al master dan **403** (probado `/api/play` y `/api/proxy` con URL fresca, con y sin ref); por eso se desactivó el atajo directo de fastream (el intento anterior daba `manifestLoadError` en el navegador porque el token del Worker no sirve) y se volvió a rankear el wrapper como iframe. Los demás sitios de películas suelen usar fastream → fallback iframe PelisPedia.
-- **PelisPlusHD — parcial, usualmente iframe/`{ok:false}`**: embed69 desencripta a embeds internos (vidhigh / voe / hglink / uqload). Vidhigh solo entrega metadata (su `/api/stream` no da sources sin tracking cifrado cliente); Voe tiene gate altcha; Hglink ofusca `main.js`; `uqload.vc` está muerto. Episodios de series se resuelven por `data-endpoint` con `X-Requested-With: XMLHttpRequest` → JSON `servers[].url` + `data.html`.
-- **Monoschinos (anime) — parcial**: Mixdrop sí funciona directo (Black Clover s1e182 → `https://usx2f826m.mxcontent.net/v2/<code>.mp4?...`, referer `mixdrop.top`); YourUpload también (Black Clover s1e170 → `vidcache.net:8161/...mp4`). Otros embeds: Voe (altcha), mp4upload (páginas «Video removed»), uqload.vc (muerto), vembed/fviplions (muertos), Doodstream/sfastwish (block/redirect), ok.ru (iframe; Naruto s1e1 cae a `ok.ru/videoembed/...`).
-- **Byse — bloqueado**: SPA nueva `ahetxy.org/oe6/{code}`; playback y settings responden 403 (restricción de dominio/captcha/fingerprint). Siempre iframe/`{ok:false}`.
-- **PelísPlusHD / SeriesMetro / PelisPedia**: hosts de sitios en `SITE_ALLOWED_HOSTS` (`pelispedia.is/mov/ink`, `seriesmetro.net`, `monoschinos.st`, `pelisplushd.bz`, `miraculous.to`); SeriesMetro no tiene verificación directa documentada más allá del flujo portado.
+- **Miraculous — FUNCIONA (HLS vía proxy)**: `/api/miraculous?season=&episode=` (PHPSESSID handshake, master sin `CODECS` y `URI` absolutos). Devuelve `{ok:true,type:'hls'}` **sin `direct:true`** → el Player manda manifiesto/variantes/segmentos por `/api/proxy` porque `ep-distribution.miraculous.to` no manda CORS (con `direct:true` hls.js fallaba). Cubre item 65334 o tv con título `/miraculous/i`.
+- **PelisPlusHD — embed69, inner hosts hard**: embeds `embed69.org/f/<tt...>` y `/uqlink.php?id=`. `decryptEmbed69Links` (AES-CBC con `LINK_CHALLENGE`+`LINK_SALT` sha256; fallback POW) funciona, pero sus links internos son vidhigh / voe / hglink (hard: vidhigh cifra tracking, voe altcha, hglink SPA js-obfuscator). `resolveEmbed` (depth 0) sigue el iframe de `/uqlink.php` hacia `uqload.vc/e/<id>`. Series por `data-endpoint` JSON con `X-Requested-With: XMLHttpRequest`. Hoy casi siempre `{ok:false}`/iframe.
+- **PelisPedia — solo iframe (fastream CF-bloqueado)**: embeds `?trembed=N&trid=&trtype=` → `fastream.to/embed-<code>.html` (packer → `s40.fastream.to/hls2/.../master.m3u8`). Desde laptop 200 y HLS verifica; todo fetch del Worker da **403**. El wrapper queda como iframe sandbox (sin anuncios). Películas hoy = fallback iframe PelisPedia.
+- **Monoschinos (anime) — mixdrop, yourupload, mp4upload directos**: episodios `data-player` base64. Cubre `mixdrop.top/e/` (mxcontent mp4), `yourupload.com/embed/` (vidcache `:8161` mp4), `mp4upload.com/embed-`. Resto (bysekoze, voe, savefiles, dsvplay, luluvdo, mega) podado o iframe.
+- **TioAnime (anime, añadido 12-26)**: `https://tioanime.com/directorio?q=<q>` (`<article class="anime"><a href="/anime/<slug>">...<h3 class="title">`), episodios `/ver/<slug>-NN` (2 dígitos, `buildTioanimeEpisodeUrl`), embeds en `var videos = [[name,url],...]`; YourUpload y mp4upload resuelven directo; voe/mega quedan iframe.
+- **SeriesMetro eliminado**: sin `SITES`, fuera de todas las allowlists.
 
-### Extractores
+### Extractores (`extractors.ts`/`engine.ts`)
 
-- **Verificados en vivo**: Fastream (desempaquetando el JS; solo sirve fuera del egress del Worker), Mixdrop (`mxcontent.net` / `mixdroop.net`, URLs protocol-relative), Embed69 (nuevo AES-CBC verificado en página real; los links internos dependen del host), YourUpload (mp4 directo).
-- **Portados de v1, no resolubles hoy**: Doodstream, Byse (403), StreamTape, StreamWish/hglink (nueva ofuscación), Filemoon, Vidhide, Voe (altcha → null), Hqq, Mp4upload (parser arreglado; embeds removidos → null).
-- **Bugs históricos corregidos en el port**: mp4upload URL raíz falsa (`findStreamUrl` matcheaba `.mp4` dentro del dominio; ahora boundary + host excluido); Embed69 clave nueva; PelisPedia iframes `data-src`; Mixdrop `mxcontent.net`/`mixdroop.net` + protocol-relative; VoE altcha detectado.
-- **Allowlists** (`hosts.ts`): `STREAM_ALLOWED_HOSTS` incluye `mxcontent.net`, `mixdroop.net`, `ahetxy.org`, `bysekoze.com`, `vidhigh-*`, `doodcdn.*`, `miraculous.to`, `fastream.to`, `ep-distribution.miraculous.to`, etc.; `IFRAME_HOSTS` incluye pelispedia/seriesmetro/monoschinos/fastream/mp4upload/streamtape/streamwish/doodstream/luluvid/yourupload/vidcache/hqq/vimeos/filemoon/dramiyos/cloudatacdn/pelisplushd; `firstIframe` solo se devuelve si `assertSafeUrl(u, IFRAME_HOSTS)` pasa. `FAST_PRIORITY`: mixdrop, embed69, vimeos, mp4upload, doodstream, byse, streamtape, streamwish/hglink, filemoon, vidhide, luluvid, hqq, yourupload, goodstream, voe, uqload (fastream no está en la lista: su wrapper queda como iframe).
+- **Verificados en vivo (Worker)**: `extractMixdrop` (`*.mxcontent.net/v2/...` mp4, URLs protocol-relative), `extractYourUpload` (`og:video` → `vidcache.net:8161` mp4), `extractMp4upload` (`<video src="https://aN.mp4upload.com:183/...">`), `decryptEmbed69Links` (inner sigue hard).
+- **Portados, sin embed vivo hoy**: `extractStreamTape`, `extractVidhide` (hosts vivos), `verifyWithVimeosRewrite` (p3/p2.vimeos.zip).
+- **Eliminados 12-26**: Doodstream (Turnstile), Byse/filemoon (SPA nueva + attestation ECDSA/fingerprint → 403), Voe (altcha), Hqq (migró a 56.com), uqload (Worker datacenter solo recibe playlist promo `strm1.uqload.vc/taunt/promo/master.m3u8`; IP residencial sí trae el real), StreamWish/savefiles family (POST `/dl` devuelve master URL pero el master da 404 desde Worker y laptop), luluvid/luluvdo/dsvplay, goodstream, SeriesMetro.
+- **Allowlists** (`hosts.ts`): `STREAM_ALLOWED_HOSTS` solo hosts vivos (vimeos, streamtape*, embed69, vidhide*, mixdrop*, mxcontent, mp4upload, yourupload, vidcache, sitios, miraculous, telegram). `SITE_ALLOWED_HOSTS`: pelispedia.*, monoschinos.st, pelisplushd.bz, miraculous.to, tioanime.com. `IFRAME_HOSTS`: mega.nz, voe.sx, hglink.to, ok.ru, pelispedia.*, monoschinos.st, fastream.to, mp4upload, streamtape*, yourupload, vidcache, vimeos, filemoon.*, pelisplushd.bz. `FAST_PRIORITY`: mixdrop, yourupload, mp4upload, embed69, vimeos, streamtape, vidhide. `firstIframe` valida con `assertSafeUrl(u, IFRAME_HOSTS)`.
+- **`findStreamUrl`**: ignora `/taunt/promo/` y hosts `mp4upload.com` (su extractor dedicado usa `<video src>`).
 
-### Ideas / siguientes pasos para scraping
+### Límites y siguientes pasos
 
-- Alternativa para fastream: probar si algún subdominio/edge de fastream no bloquea CF, usar un relay/egress distinto para los fetches de embed/master (no hay en este Worker), o aceptar iframe para películas hasta encontrar sitios con hosts resolubles.
-- Añadir sitios nuevos con hosts que ya funcionan (Mixdrop/YourUpload/Embed69 directo): buscar catálogos de películas/series con esos players y agregarlos a `SITES` + allowlists + `FAST_PRIORITY`.
-- Revisar Voe altcha, Doodstream y StreamWish/hglink cuando cambien sus esquemas; Vidhigh requiere implementar su cifrado de tracking; Byse necesita resolver su SPA/fingerprint (o descartarlo).
-- Repetir pruebas de `/api/play`, `/api/stream`, `/api/proxy` tras cada cambio; no confiar en status 200 (HTML de error/ads): `verifyStream` exige manifiesto/velocidad.
-- `ok.ru` sigue como iframe permitido; no hay extractor directo.
+- Películas: sin fuente scrapeable limpia; PelisPedia cae a iframe fastream (funciona en browser). Buscar catálogo de pelis con mixdrop/mp4upload/yourupload si aparece.
+- PelisPlusHD: embed69 con hosts hard (vidhigh/voe/hglink); reintentar solo si alguno cambia.
+- Voe/Vidhigh/Hglink/Byse/Doodstream: requieren browser real/attestation; no insistir sin estrategia nueva.
+- Mega.nz solo iframe (`IFRAME_HOSTS`).
+- Tras cada cambio: probar `/api/play?nocache=1`, `/api/stream?nocache=1` y `/api/proxy` (no confiar en status 200; `verifyStream` exige manifiesto/velocidad).
 
 ## LECCIONES / PITFALLS
 
@@ -90,8 +91,13 @@ Probado en vivo contra el Worker y con requests directas desde el laptop. Lo que
 - `auth.md` mueve líneas: extraer la Global API Key con regex `^cfk_`, nunca por número de línea.
 - Un intento de forzar fastream directo en el Worker se revirtió: el token del Worker da 403 en el navegador (`manifestLoadError`). No reactivar sin resolver el egress.
 - `wrangler tail` no funciona con Global API Key (error 9106); usar observability del dashboard si hay que depurar.
+- `ep-distribution.miraculous.to` no manda CORS: el resultado de `/api/miraculous` nunca debe ir con `direct:true`; el Player lo proxya.
+- Verificar extractores desde el egress del Worker: uqload/savefiles se comportan distinto en IP residencial (laptop) que en datacenter (Worker). Promo ad playlist = no hay stream real.
+- Al añadir extractor, validar URLs con `assertSafeUrl(url, STREAM_ALLOWED_HOSTS)` y añadir el host a `STREAM_ALLOWED_HOSTS`, `FAST_PRIORITY` y (si aplica) `IFRAME_HOSTS`.
+- `decodeURIComponent`/base64: `data-player` de Monoschinos es base64; TioAnime expone `var videos` JSON en el HTML.
+- `AGENTS.md` de este repo se actualiza junto con el deploy (worker version + scraping).
 
 ## PENDIENTES
 
-- **Scraping**: único pendiente grande (ver sección anterior).
+- **Scraping**: solo películas/series limpias (PelisPedia fastream iframe, PelisPlusHD embed69 hard). Anime ya resuelve directo en Monoschinos y TioAnime.
 - Features futuras: mejoras del bot Telegram (aparte; compat `tg-download`/`download_links` se mantiene).

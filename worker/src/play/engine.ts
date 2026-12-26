@@ -203,6 +203,18 @@ async function resolveEmbed69(url: string, deadline: number, depth: number): Pro
     const r = await resolveEmbed(link, deadline, depth + 1);
     if (r) return { ...r, sourceUrl: url };
   }
+  if (depth === 0) {
+    try {
+      const page = await fetchFollowPage(url, { allowed: STREAM_ALLOWED_HOSTS, timeout: 8000 });
+      const iframe = page.text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+      if (iframe) {
+        const inner = new URL(decodeEntities(iframe[1]), page.url).href;
+        if (inner !== url && assertSafeUrl(inner, STREAM_ALLOWED_HOSTS)) {
+          return await resolveEmbed(inner, deadline, depth + 1);
+        }
+      }
+    } catch {}
+  }
   return null;
 }
 
