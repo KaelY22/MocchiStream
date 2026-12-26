@@ -16,7 +16,7 @@ import { rateLimit } from '../lib/rate-limit';
 export const authRoutes = new Hono<AppEnv>();
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
-const DUMMY_HASH = 'pbkdf2$310000$3fee15d912722a99a2d00905d9fa90c1$039293762b8994f1f778b97045790a87c3ad2a819f0299536fd1e8e9190e44bd';
+const DUMMY_HASH = 'pbkdf2$100000$3fee15d912722a99a2d00905d9fa90c1$06ce10fae53a06f59fd024df0e94a86aa17bab4fcf9150ef274ee6b8b5b47d72';
 
 function publicUser(user: { id?: number; username: string; is_admin?: number; isAdmin?: boolean }) {
   return {

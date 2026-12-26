@@ -58,7 +58,7 @@ Base: `https://mocchistream.kael-iv22.workers.dev/api` (configurable con `VITE_A
 
 ## Cuentas
 
-El primer admin se registra con usuario reservado (`ADMIN_USERNAME`, por defecto `kael`) y `adminPassword` igual al secreto `ADMIN_PASSWORD` del Worker. Sesiones de 30 días; contraseñas PBKDF2-SHA256 (310000 iteraciones).
+El primer admin se registra con usuario reservado (`ADMIN_USERNAME`, por defecto `kael`) y `adminPassword` igual al secreto `ADMIN_PASSWORD` del Worker. Sesiones de 30 días; contraseñas PBKDF2-SHA256 (100000 iteraciones).
 
 Las listas (favoritos, ver después, historial) viven en localStorage y se sincronizan al iniciar sesión.
 
