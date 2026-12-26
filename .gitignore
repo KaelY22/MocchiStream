@@ -1,8 +1,7 @@
-.directory
-.wrangler/
-.cache/
 node_modules/
 dist/
+.wrangler/
+.dev.vars
+.cache/
 *.log
-worker/worker.original.js
-worker/worker.sololatino.bak.js
+.DS_Store
