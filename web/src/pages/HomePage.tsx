@@ -88,7 +88,7 @@ export function HomePage() {
   const heroYear = yearOf(heroDetails ?? hero ?? { year: null });
 
   return (
-    <div className="page home-page">
+    <div className="home-page">
       {hero ? (
         <section className="hero">
           {(heroDetails?.backdrop || hero.backdrop || hero.poster) && (

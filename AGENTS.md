@@ -6,7 +6,7 @@ Streaming personal de películas, series y anime (solo anime de Monoschinos para
 
 - **V2 rework en curso**: reescritura completa de frontend y backend. v1 quedó en el tag `v1-legacy` y copia de referencia en `/tmp/opencode/ms/v1-ref/` (temporal).
 - D1 remota limpiada 12-26: se conservaron `playlists` (8) y `playlist_items` (44); se borraron cuentas, sesiones, listas, historial, cachés viejas; `worker/migrations/0001_init.sql` aplicada (users, sessions, user_lists, user_history, rate_limits, cache_keys, download_links).
-- Worker y web implementados y compilan; **worker desplegado** (version `91030d4b-d7a2-4b8a-8d25-ba3a3e25abc7`), pendiente redeploy de Pages con los fixes del revisor y la pasada de `diseniador`.
+- **V2 desplegado y verificado en vivo (12-26)**: Worker version `91030d4b-d7a2-4b8a-8d25-ba3a3e25abc7`; Pages deployment `47cd37d9` (assets `index-D9bV4IQD.js` / `index-BuFdx6ex.css`, SW `mocchi-v2-3`). `/api/health` 2.0.0, catálogo/búsqueda/detalles/temporada, playlists (8), auth/sync/admin probados; `/api/play` Shrek cae a iframe PelisPedia, Black Clover s1e182 resuelve mp4 directo de Mixdrop. Commit `ce5dc50` + deploy final.
 - Fixes del revisor aplicados (12-26): migración `0002_playlists.sql` (tablas playlists/playlist_items con `IF NOT EXISTS`, aplicada remota), tombstones y cola serializada en `library.ts` (sync propaga borrados, sin resurrecciones), `auth.tsx` sincroniza al montar con token guardado, `WatchPage` ignora respuestas viejas de `api.stream`, `removeHistory` limpia pendientes por temporada, descarga HLS escribe el segmento completo antes de `writer.write`, auth con hash dummy (sin timing enumeration) y rate-limit en `/auth/password`, `fetchSafe` con allowlist en redirects de extractores/engine, allowlist de iframes (`IFRAME_HOSTS`), proxy limita manifiestos a 2 MiB y valida `ref`.
 - Límite conocido: **fastream bloquea egress de Cloudflare Workers** (los tokens generados por el Worker dan 403); por eso `/api/play` de PelisPedia/películas cae a iframe. Animes con mixdrop/yourupload sí resuelven directo.
 - Repositorio: `KaelY22/MocchiStream`. Producción: https://mocchi-stream.pages.dev · API https://mocchistream.kael-iv22.workers.dev/api.
@@ -16,9 +16,9 @@ Streaming personal de películas, series y anime (solo anime de Monoschinos para
 - Monorepo npm workspaces: `web/` (Vite 8 + React 19 + TypeScript + react-router 7 `BrowserRouter` SPA + hls.js + streamsaver; oxlint en raíz) y `worker/` (TypeScript + Hono 5 + wrangler 4, D1).
 - `web/` rutas: `/`, `/explorar`, `/detalle/:type/:id`, `/ver/:type/:id?season=&episode=`, `/biblioteca/{favoritos,ver-despues,historial}`, `/playlists`, `/playlist/:id`, `/entrar`, `/cuenta`, `/admin`; 404 propio. Las rutas viejas `.html` redirigen en `web/src/App.tsx` (`LegacyRedirect`).
 - `web/public/_redirects`: `/* /index.html 200`. `_headers`: sin `X-Frame-Options` (StreamSaver usa iframe oculto hacia `/saver/mitm.html`).
-- `web/public/sw.js`: cache shell `mocchi-v2-1`; **subir la versión del cache en cada deploy de frontend**.
+- `web/public/sw.js`: cache shell `mocchi-v2-3`; **subir la versión del cache en cada deploy de frontend**.
 - API base en frontend: `VITE_API_BASE` o `https://mocchistream.kael-iv22.workers.dev/api`.
-- Paleta: base oscura púrpura (`--bg #0a0710`, `--accent #9764e1`, `--accent-bright #bd92ff`), fuente Inter local en `web/public/fonts/inter-var.woff2`.
+- Paleta: base oscura púrpura (`--bg #0b0812` en el rediseño), `--accent #bd92ff`; tipografía editorial local Instrument Sans (UI) + Instrument Serif (display) en `web/public/fonts/`. Diseño «Editorial nocturne cinema» de `diseniador`: hero full-bleed alineado a la grid, botones lilac sólidos, bordes hairline, cards 11px, settings del player como bottom sheet en móvil (12-26).
 
 ## WORKER
 
@@ -56,6 +56,5 @@ Streaming personal de películas, series y anime (solo anime de Monoschinos para
 
 ## PENDIENTES
 
-- Deploy y verificación en vivo de V2; registrar admin `kael` con `adminPassword` = `ADMIN_PASSWORD`.
-- Revisión de diseño por `diseniador` y revisión de código por `revisor` si aplica.
-- Features futuras: mejoras del bot Telegram (aparte), añadir/reparar sitios que falten.
+- Registrar admin `kael` en `/entrar` (Crear cuenta) con `adminPassword` = secreto `ADMIN_PASSWORD` del Worker.
+- Features futuras: mejoras del bot Telegram (aparte), reparar sitios/extraer fastream sin egress de CF (PelisPedia hoy iframe).
