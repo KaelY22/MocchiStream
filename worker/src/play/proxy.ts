@@ -1,5 +1,5 @@
 import { assertSafeUrl, fetchSafe, USER_AGENT } from '../lib/security';
-import { STREAM_ALLOWED_HOSTS } from './hosts';
+import { SITE_ALLOWED_HOSTS, STREAM_ALLOWED_HOSTS } from './hosts';
 import { wait } from './util';
 
 function corsHeaders(extra?: Record<string, string>): Headers {
@@ -17,6 +17,38 @@ function jsonError(message: string, status: number): Response {
     status,
     headers: corsHeaders({ 'Content-Type': 'application/json; charset=utf-8' }),
   });
+}
+
+async function readTextCapped(res: Response, maxBytes: number): Promise<string | null> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {}
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {}
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, off);
+    off += chunk.length;
+  }
+  return new TextDecoder().decode(out);
 }
 
 function resolveUri(uri: string, base: string): string {
@@ -75,8 +107,8 @@ async function fetchM3U8WithRetry(targetUrl: string, ref: string): Promise<Respo
       if (attempt < 1) await wait(400);
       continue;
     }
-    const text = await res.text();
-    if (!text.trimStart().startsWith('#EXTM3U')) {
+    const text = await readTextCapped(res, 2097152);
+    if (text === null || !text.trimStart().startsWith('#EXTM3U')) {
       lastStatus = 502;
       lastError = 'Upstream no devolvió un manifiesto válido';
       if (attempt < 1) await wait(400);
@@ -96,7 +128,7 @@ export async function handleProxy(targetUrl: string, refRaw: string, rangeHeader
   }
   let ref = '';
   if (refRaw) {
-    if (assertSafeUrl(refRaw, null)) ref = refRaw;
+    if (assertSafeUrl(refRaw, [...STREAM_ALLOWED_HOSTS, ...SITE_ALLOWED_HOSTS])) ref = refRaw;
   }
   const pathname = (() => {
     try {
@@ -148,8 +180,8 @@ export async function handleProxy(targetUrl: string, refRaw: string, rangeHeader
       return jsonError('Upstream devolvió HTML en lugar de medio', 502);
     }
     if (ct.includes('mpegurl') || ct.includes('m3u8')) {
-      const text = await res.text();
-      if (text.trimStart().startsWith('#EXTM3U')) {
+      const text = await readTextCapped(res, 2097152);
+      if (text !== null && text.trimStart().startsWith('#EXTM3U')) {
         const base = res.url || targetUrl;
         return new Response(absolutizeHls(text, base), {
           status: 200,

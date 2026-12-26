@@ -166,12 +166,14 @@ export function WatchPage() {
       if (stream && stream.sourceUrl && !flags.triedStream && details) {
         flags.triedStream = true;
         const src = stream.sourceUrl;
+        const seq = playSeqRef.current;
         toast('Reintentando la fuente…');
         setPhase('play');
         setError(null);
         api
           .stream(src)
           .then((s) => {
+            if (seq !== playSeqRef.current) return;
             if (s && s.ok && s.url) {
               setStream({ ...s, sourceUrl: src });
               setPhase('ready');
@@ -181,6 +183,7 @@ export function WatchPage() {
             }
           })
           .catch(() => {
+            if (seq !== playSeqRef.current) return;
             setPhase('error');
             setError('Error de red al reintentar la fuente.');
           });

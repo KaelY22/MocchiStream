@@ -1,9 +1,9 @@
 import { cacheGet, cachePutJson } from '../lib/cache';
 import type { Env } from '../env';
-import { firstSuccess, normTitle } from '../lib/security';
+import { assertSafeUrl, firstSuccess, normTitle } from '../lib/security';
 import { tmdbGet } from '../lib/tmdb';
 import { resolveEmbed } from './engine';
-import { fastRank, sortEmbeds } from './hosts';
+import { fastRank, IFRAME_HOSTS, sortEmbeds } from './hosts';
 import { miraculousAvailable } from './miraculous';
 import { SITES, trySite } from './sites';
 import { findTelegramDownload } from './telegram';
@@ -110,7 +110,7 @@ export async function handlePlay(url: URL, env: Env): Promise<PlayOutcome> {
   const settled = await Promise.allSettled(siteFns);
   const embeds = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
   const sorted = sortEmbeds(embeds);
-  const firstIframe = sorted.find((u) => fastRank(u) === -1) || null;
+  const firstIframe = sorted.find((u) => fastRank(u) === -1 && assertSafeUrl(u, IFRAME_HOSTS)) || null;
   const fasts = sorted.filter((u) => fastRank(u) !== -1).slice(0, 4);
 
   const winner = await firstSuccess(

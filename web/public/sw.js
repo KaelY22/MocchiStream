@@ -1,4 +1,4 @@
-const CACHE = 'mocchi-v2-1';
+const CACHE = 'mocchi-v2-2';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

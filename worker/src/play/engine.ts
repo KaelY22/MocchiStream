@@ -1,4 +1,4 @@
-import { assertSafeUrl, decodeEntities, USER_AGENT } from '../lib/security';
+import { assertSafeUrl, decodeEntities, fetchSafe, USER_AGENT } from '../lib/security';
 import { decryptEmbed69Links, STREAM_HOSTS } from './extractors';
 import { STREAM_ALLOWED_HOSTS } from './hosts';
 import { fetchFollowPage, findStreamUrl, unpackPacker, wait, type StreamResult } from './util';
@@ -13,10 +13,8 @@ function isEmbed69(url: string): boolean {
 }
 
 async function readSpeedCheck(segUrl: string, headers: Record<string, string>): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
   try {
-    const res = await fetch(segUrl, { headers, signal: controller.signal });
+    const res = await fetchSafe(segUrl, { allowed: STREAM_ALLOWED_HOSTS, timeout: 4500, headers });
     if (!res.ok || !res.body) return false;
     const reader = res.body.getReader();
     const start = Date.now();
@@ -36,8 +34,6 @@ async function readSpeedCheck(segUrl: string, headers: Record<string, string>): 
     return bytes > 0 && bytes / elapsed >= 50 * 1024;
   } catch {
     return false;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -72,18 +68,14 @@ function pickFirstVariant(master: string): string | null {
 }
 
 async function fetchManifestText(url: string, headers: Record<string, string>, timeout: number): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
   try {
-    const res = await fetch(url, { headers, signal: controller.signal });
+    const res = await fetchSafe(url, { allowed: STREAM_ALLOWED_HOSTS, timeout, headers });
     if (!res.ok) return null;
     const text = await res.text();
     if (!text.trimStart().startsWith('#EXTM3U')) return null;
     return text;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -93,10 +85,12 @@ export async function verifyStream(result: StreamResult | null): Promise<boolean
   const baseHeaders: Record<string, string> = { 'User-Agent': USER_AGENT, Accept: '*/*' };
   if (result.referer) baseHeaders.Referer = result.referer;
   if (result.type === 'mp4') {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(result.url, { headers: { ...baseHeaders, Range: 'bytes=0-1023' }, signal: controller.signal });
+      const res = await fetchSafe(result.url, {
+        allowed: STREAM_ALLOWED_HOSTS,
+        timeout: 5000,
+        headers: { ...baseHeaders, Range: 'bytes=0-1023' },
+      });
       if (res.status !== 200 && res.status !== 206) return false;
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       const chunk = new Uint8Array(await res.arrayBuffer()).slice(0, 1024);
@@ -110,8 +104,6 @@ export async function verifyStream(result: StreamResult | null): Promise<boolean
       return videoCt || validMagic;
     } catch {
       return false;
-    } finally {
-      clearTimeout(timer);
     }
   }
   if (result.type !== 'hls') return false;
@@ -183,7 +175,7 @@ export async function extractOnce(targetUrl: string, deadline: number): Promise<
       else break;
       continue;
     }
-    const iframeMatch = html.match(/<iframe[^>]*src="([^"]+)"/i);
+    const iframeMatch = html.match(/<iframe[^>]+src=['"]([^'"]+)['"]/i);
     if (iframeMatch) {
       const next = decodeEntities(iframeMatch[1]);
       if (/^https?:/.test(next) && assertSafeUrl(next, STREAM_ALLOWED_HOSTS)) {

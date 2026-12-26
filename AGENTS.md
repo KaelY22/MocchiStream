@@ -6,7 +6,9 @@ Streaming personal de películas, series y anime (solo anime de Monoschinos para
 
 - **V2 rework en curso**: reescritura completa de frontend y backend. v1 quedó en el tag `v1-legacy` y copia de referencia en `/tmp/opencode/ms/v1-ref/` (temporal).
 - D1 remota limpiada 12-26: se conservaron `playlists` (8) y `playlist_items` (44); se borraron cuentas, sesiones, listas, historial, cachés viejas; `worker/migrations/0001_init.sql` aplicada (users, sessions, user_lists, user_history, rate_limits, cache_keys, download_links).
-- Worker y web implementados y compilan; pendiente deploy y verificación en vivo.
+- Worker y web implementados y compilan; **worker desplegado** (version `91030d4b-d7a2-4b8a-8d25-ba3a3e25abc7`), pendiente redeploy de Pages con los fixes del revisor y la pasada de `diseniador`.
+- Fixes del revisor aplicados (12-26): migración `0002_playlists.sql` (tablas playlists/playlist_items con `IF NOT EXISTS`, aplicada remota), tombstones y cola serializada en `library.ts` (sync propaga borrados, sin resurrecciones), `auth.tsx` sincroniza al montar con token guardado, `WatchPage` ignora respuestas viejas de `api.stream`, `removeHistory` limpia pendientes por temporada, descarga HLS escribe el segmento completo antes de `writer.write`, auth con hash dummy (sin timing enumeration) y rate-limit en `/auth/password`, `fetchSafe` con allowlist en redirects de extractores/engine, allowlist de iframes (`IFRAME_HOSTS`), proxy limita manifiestos a 2 MiB y valida `ref`.
+- Límite conocido: **fastream bloquea egress de Cloudflare Workers** (los tokens generados por el Worker dan 403); por eso `/api/play` de PelisPedia/películas cae a iframe. Animes con mixdrop/yourupload sí resuelven directo.
 - Repositorio: `KaelY22/MocchiStream`. Producción: https://mocchi-stream.pages.dev · API https://mocchistream.kael-iv22.workers.dev/api.
 
 ## STACK V2

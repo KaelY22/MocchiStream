@@ -16,6 +16,7 @@ import { rateLimit } from '../lib/rate-limit';
 export const authRoutes = new Hono<AppEnv>();
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const DUMMY_HASH = 'pbkdf2$310000$3fee15d912722a99a2d00905d9fa90c1$039293762b8994f1f778b97045790a87c3ad2a819f0299536fd1e8e9190e44bd';
 
 function publicUser(user: { id?: number; username: string; is_admin?: number; isAdmin?: boolean }) {
   return {
@@ -71,7 +72,9 @@ authRoutes.post('/login', async (c) => {
   const user = await c.env.DB.prepare('SELECT id, username, password_hash, is_admin FROM users WHERE lower(username) = lower(?)')
     .bind(username)
     .first<{ id: number; username: string; password_hash: string; is_admin: number }>();
-  if (!user || !(await verifyPassword(password, user.password_hash))) {
+  const storedHash = user ? user.password_hash : DUMMY_HASH;
+  const passwordOk = await verifyPassword(password, storedHash);
+  if (!user || !passwordOk) {
     return c.json({ error: 'Usuario o contraseña incorrectos' }, 401);
   }
   const token = await createSession(user.id, c.env);
@@ -90,6 +93,9 @@ authRoutes.get('/me', async (c) => {
 });
 
 authRoutes.post('/password', requireAuth, async (c) => {
+  if (!(await rateLimit(c.env, c.req.raw, 'password', 5, 3600))) {
+    return c.json({ error: 'Demasiados intentos. Espera unos minutos.' }, 429);
+  }
   const user = c.get('user');
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return c.json({ error: 'JSON inválido' }, 400);

@@ -88,12 +88,15 @@ export async function downloadStream(
     onStatus('Iniciando descarga…');
     const fileStream = streamSaver.createWriteStream(`${name}.mp4`);
     const writer = fileStream.getWriter();
+    let completed = false;
     try {
       const res = await fetch(stream.direct ? stream.url : proxyUrl(stream.url, stream.referer));
       await streamToWriter(res, writer);
+      completed = true;
     } finally {
       try {
-        await writer.close();
+        if (completed) await writer.close();
+        else await writer.abort();
       } catch {
         /* already closed */
       }
@@ -116,13 +119,16 @@ export async function downloadStream(
   onStatus(`Descargando ${segments.length} partes…`);
   const fileStream = streamSaver.createWriteStream(`${name}.ts`);
   const writer = fileStream.getWriter();
+  let completed = false;
   try {
     for (let i = 0; i < segments.length; i++) {
       let ok = false;
       for (let attempt = 0; attempt < 2 && !ok; attempt++) {
         try {
-          const res = await fetch(proxyUrl(segments[i], stream.referer));
-          await streamToWriter(res, writer);
+          const segRes = await fetch(proxyUrl(segments[i], stream.referer));
+          if (!segRes.ok) throw new Error(`HTTP ${segRes.status}`);
+          const bytes = new Uint8Array(await segRes.arrayBuffer());
+          await writer.write(bytes);
           ok = true;
         } catch (err) {
           if (attempt === 1) throw err;
@@ -131,9 +137,11 @@ export async function downloadStream(
       }
       if ((i + 1) % 10 === 0 || i === segments.length - 1) onStatus(`Descargando ${i + 1}/${segments.length} partes…`);
     }
+    completed = true;
   } finally {
     try {
-      await writer.close();
+      if (completed) await writer.close();
+      else await writer.abort();
     } catch {
       /* already closed */
     }

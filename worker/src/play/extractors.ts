@@ -1,4 +1,4 @@
-import { assertSafeUrl, USER_AGENT } from '../lib/security';
+import { assertSafeUrl, fetchSafe, USER_AGENT } from '../lib/security';
 import { STREAM_ALLOWED_HOSTS } from './hosts';
 import {
   b64UrlDecode,
@@ -34,7 +34,7 @@ export async function extractDoodstream(url: string): Promise<StreamResult | nul
   const reqHeaders: Record<string, string> = { 'User-Agent': USER_AGENT, Referer: page.url };
   const cookie = cookieHeader(page.headers);
   if (cookie) reqHeaders.Cookie = cookie;
-  const res = await fetch(md5Url, { headers: reqHeaders });
+  const res = await fetchSafe(md5Url, { allowed: STREAM_ALLOWED_HOSTS, timeout: FETCH_TIMEOUT, headers: reqHeaders });
   if (!res.ok) return null;
   const videoUrl = (await res.text()).trim();
   if (!videoUrl.startsWith('http')) return null;
@@ -49,7 +49,9 @@ export async function extractByse(url: string): Promise<StreamResult | null> {
   const base = new URL(url).origin;
   const code = new URL(url).pathname.replace(/\/+$/, '').split('/').pop();
   if (!code) return null;
-  const detailsRes = await fetch(`${base}/api/videos/${code}/embed/details`, {
+  const detailsRes = await fetchSafe(`${base}/api/videos/${code}/embed/details`, {
+    allowed: STREAM_ALLOWED_HOSTS,
+    timeout: FETCH_TIMEOUT,
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Referer: url },
   });
   if (!detailsRes.ok) return null;
@@ -58,7 +60,9 @@ export async function extractByse(url: string): Promise<StreamResult | null> {
   if (!embedFrameUrl || !assertSafeUrl(embedFrameUrl, STREAM_ALLOWED_HOSTS)) return null;
   const embedBase = new URL(embedFrameUrl).origin;
   const ecode = new URL(embedFrameUrl).pathname.replace(/\/+$/, '').split('/').pop();
-  const playbackRes = await fetch(`${embedBase}/api/videos/${ecode}/embed/playback`, {
+  const playbackRes = await fetchSafe(`${embedBase}/api/videos/${ecode}/embed/playback`, {
+    allowed: STREAM_ALLOWED_HOSTS,
+    timeout: FETCH_TIMEOUT,
     headers: {
       'User-Agent': USER_AGENT,
       accept: '*/*',
@@ -107,7 +111,9 @@ export async function extractFilemoon(url: string): Promise<StreamResult | null>
   const codeMatch = url.match(/\/[ed]\/([^/\s]+)\/?$/i);
   if (!codeMatch) return null;
   const origin = new URL(url).origin;
-  const res = await fetch(`${origin}/api/videos/${codeMatch[1]}`, {
+  const res = await fetchSafe(`${origin}/api/videos/${codeMatch[1]}`, {
+    allowed: STREAM_ALLOWED_HOSTS,
+    timeout: FETCH_TIMEOUT,
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Referer: url },
   });
   if (!res.ok) return null;
@@ -174,9 +180,9 @@ export async function extractVoe(url: string): Promise<StreamResult | null> {
   let finalHtml = page.text;
   if (redirect) {
     target = redirect[1];
-    if (!assertSafeUrl(target, null)) return null;
+    if (!assertSafeUrl(target, STREAM_ALLOWED_HOSTS)) return null;
     try {
-      const inner = await fetchFollowPage(target, { allowed: null, timeout: FETCH_TIMEOUT });
+      const inner = await fetchFollowPage(target, { allowed: STREAM_ALLOWED_HOSTS, timeout: FETCH_TIMEOUT });
       finalHtml = inner.text;
       target = inner.url;
     } catch {

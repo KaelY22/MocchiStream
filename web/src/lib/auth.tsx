@@ -37,11 +37,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     api
       .me()
-      .then((res) => {
+      .then(async (res) => {
+        const last = localStorage.getItem(LAST_USER_KEY);
+        if (last && last !== String(res.user.id)) clearLocalLibrary();
+        localStorage.setItem(LAST_USER_KEY, String(res.user.id));
+        await syncLibrary().catch(() => {});
         if (alive) setUser(res.user);
       })
       .catch(() => {
         setToken(null);
+        localStorage.removeItem(LAST_USER_KEY);
       })
       .finally(() => {
         if (alive) setLoading(false);
