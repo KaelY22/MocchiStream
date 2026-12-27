@@ -1,4 +1,5 @@
-import { assertSafeUrl, decodeEntities, fetchSafe, normTitle } from '../lib/security';
+import { PelisPlusVip } from './sites/pelisplusvip';
+import { assertSafeUrl, decodeEntities, normTitle } from '../lib/security';
 import { SITE_ALLOWED_HOSTS } from './hosts';
 import { fetchFollowPage } from './util';
 
@@ -220,79 +221,15 @@ async function fetchHtml(url: string, timeout: number): Promise<string> {
   return page.text;
 }
 
-const pelisplushdEpisodeEmbeds = async (match: SiteItem, season: number, episode: number): Promise<string[]> => {
-  const seriesUrl = match.url.startsWith('http') ? match.url : `https://pelisplushd.bz${match.url}`;
-  try {
-    const seriesHtml = await fetchHtml(seriesUrl, 4000);
-    const endpointMatch = seriesHtml.match(/id="episode-area"[^>]*data-endpoint="([^"]+)"/i) ||
-      seriesHtml.match(/data-endpoint="(https?:\/\/[^"]+\/episodio)"/i);
-    const endpoint = endpointMatch
-      ? endpointMatch[1]
-      : `${seriesUrl.replace(/\/+$/, '')}/episodio`;
-    const epUrl = `${endpoint.replace(/\/+$/, '')}/${season}/${episode}`;
-    if (!assertSafeUrl(epUrl, SITE_ALLOWED_HOSTS)) return [];
-    let embeds: string[] = [];
-    try {
-      const res = await fetchSafe(epUrl, {
-        allowed: SITE_ALLOWED_HOSTS,
-        timeout: 8000,
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-          Accept: 'application/json, text/javascript, */*; q=0.01',
-          'X-Requested-With': 'XMLHttpRequest',
-          Referer: seriesUrl,
-        },
-      });
-      if (res.ok) {
-        const body = (await res.json()) as {
-          success?: boolean;
-          data?: { html?: string; servers?: { url?: string }[] };
-        };
-        if (body && body.data) {
-          if (Array.isArray(body.data.servers)) {
-            for (const s of body.data.servers) {
-              if (s && typeof s.url === 'string' && /^https?:\/\//.test(s.url) && !embeds.includes(s.url)) embeds.push(s.url);
-            }
-          }
-          if (typeof body.data.html === 'string') {
-            for (const u of pelisplushdEmbeds(body.data.html, epUrl)) {
-              if (!embeds.includes(u)) embeds.push(u);
-            }
-          }
-        }
-      }
-    } catch {}
-    if (!embeds.length) {
-      try {
-        const html = await fetchHtml(epUrl, 4000);
-        embeds = pelisplushdEmbeds(html, epUrl);
-      } catch {}
-    }
-    return embeds;
-  } catch {
-    return [];
-  }
-};
-
 export const SITES = {
   movies: [
     {
-      name: 'Pelispedia',
-      domains: ['pelispedia.is', 'pelispedia.mov', 'pelispedia.ink'],
-      searchPath: (q: string) => `/?s=${encodeURIComponent(q)}`,
-      parse: extractPelispediaItems,
-      embeds: pelispediaEmbeds,
-      episodeLinks: pelispediaEpisodeLinks,
-      hasEpisodes: true,
-    },
-    {
-      name: 'PelisPlusHD',
-      domains: ['pelisplushd.bz'],
-      searchPath: (q: string) => `/search?s=${encodeURIComponent(q)}`,
-      parse: extractPelisplushdItems,
-      embeds: pelisplushdEmbeds,
-      hasEpisodes: true,
-      episodeEmbeds: pelisplushdEpisodeEmbeds,
+      name: 'PelisPlusVip',
+      domains: ['pelisplus.vip'],
+      searchPath: (q: string) => `/buscar/?q=${encodeURIComponent(q)}`,
+      parse: PelisPlusVip.parse,
+      embeds: PelisPlusVip.embeds,
+      hasEpisodes: false,
     },
   ] as Site[],
   anime: [

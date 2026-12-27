@@ -1,3 +1,4 @@
+import { extractPaulinito } from "./extractors/paulinito";
 import { assertSafeUrl } from '../lib/security';
 import { STREAM_ALLOWED_HOSTS } from './hosts';
 import {
@@ -148,4 +149,5 @@ export const STREAM_HOSTS: { re: RegExp; fn: (url: string) => Promise<StreamResu
   { re: /mixdrop\w*\.\w+|miixdrop\.top|mixdroop\.net|mxdrop\.(?:to|top)|mdy48tn97\.com/i, fn: extractMixdrop },
   { re: /mp4upload\.com/i, fn: extractMp4upload },
   { re: /yourupload\.com/i, fn: extractYourUpload },
+  { re: /paulinito\.com|9bg\.net/i, fn: extractPaulinito },
 ];

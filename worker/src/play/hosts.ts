@@ -14,6 +14,12 @@ export const STREAM_ALLOWED_HOSTS = [
   'pelispedia.mov',
   'pelispedia.ink',
   'fastream.to',
+  'pelisplus.vip',
+  'paulinito.com',
+  '9bg.net',
+  'seriesflix.vip',
+  'nupload.my',
+  'ibra.lat',
   'monoschinos.st',
   'mp4upload.com',
   'mixdrop.*',
@@ -34,6 +40,8 @@ export const STREAM_ALLOWED_HOSTS = [
 ];
 
 export const SITE_ALLOWED_HOSTS = [
+  'pelisplus.vip',
+  'seriesflix.vip',
   'pelispedia.is',
   'pelispedia.mov',
   'pelispedia.ink',
@@ -64,6 +72,9 @@ export const IFRAME_HOSTS = [
   'filemoon.sx',
   'filemoon.top',
   'pelisplushd.bz',
+  'pelisplus.vip',
+  'paulinito.com',
+  '9bg.net',
 ];
 
 export const FAST_PRIORITY = [
@@ -74,6 +85,7 @@ export const FAST_PRIORITY = [
   /vimeos\.(?:net|zip)/i,
   /streamtape\.(?:com|net|xyz)|watchadsontape\.com|shavetape\.cash/i,
   /vidhide\w*\.\w+|morencius\.com/i,
+  /paulinito\.com|9bg\.net/i,
 ];
 
 export function fastRank(u: string): number {
