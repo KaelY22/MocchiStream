@@ -13,6 +13,7 @@ export const STREAM_ALLOWED_HOSTS = [
   'pelispedia.is',
   'pelispedia.mov',
   'pelispedia.ink',
+  'fastream.to',
   'monoschinos.st',
   'mp4upload.com',
   'mixdrop.*',

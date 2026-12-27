@@ -4,6 +4,7 @@ export interface Env {
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
   TG_BOT_SECRET?: string;
+  NEON_TOKEN?: string;
 }
 
 export interface SessionUser {

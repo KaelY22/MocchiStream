@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS neon_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  url TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);

@@ -7,6 +7,7 @@ import { playRoutes } from './play';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
+import { neonRoutes } from './routes/neon';
 import { playlistRoutes } from './routes/playlists';
 import { syncRoutes } from './routes/sync';
 
@@ -36,6 +37,7 @@ app.route('/api/auth', authRoutes);
 app.route('/api/sync', syncRoutes);
 app.route('/api/playlists', playlistRoutes);
 app.route('/api/admin', adminRoutes);
+app.route('/api/neon', neonRoutes);
 app.route('/api', playRoutes);
 
 export default {

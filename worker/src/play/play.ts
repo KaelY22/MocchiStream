@@ -3,8 +3,9 @@ import type { Env } from '../env';
 import { assertSafeUrl, firstSuccess, normTitle } from '../lib/security';
 import { tmdbGet } from '../lib/tmdb';
 import { resolveEmbed } from './engine';
-import { fastRank, IFRAME_HOSTS, sortEmbeds } from './hosts';
+import { fastRank, IFRAME_HOSTS, sortEmbeds, STREAM_ALLOWED_HOSTS } from './hosts';
 import { miraculousAvailable } from './miraculous';
+import { neonResolve } from './neon';
 import { SITES, trySite } from './sites';
 import { findTelegramDownload } from './telegram';
 import { wait, type StreamResult } from './util';
@@ -121,6 +122,18 @@ export async function handlePlay(url: URL, env: Env): Promise<PlayOutcome> {
     const body: PlayResult = { ok: true, ...winner };
     if (!bypass) await cachePutJson(cacheKey, body, 600, env);
     return { status: 200, body };
+  }
+  const neonCandidates = [
+    ...sorted.filter((u) => fastRank(u) === -1 && assertSafeUrl(u, STREAM_ALLOWED_HOSTS)),
+    ...fasts,
+  ];
+  if (neonCandidates.length) {
+    const viaNeon = await neonResolve(env, neonCandidates, deadline);
+    if (viaNeon) {
+      const body: PlayResult = { ok: true, ...viaNeon };
+      if (!bypass) await cachePutJson(cacheKey, body, 1800, env);
+      return { status: 200, body };
+    }
   }
   if (firstIframe) return { status: 200, body: { ok: false, iframe: firstIframe } };
   if (!bypass) await cachePutJson(cacheKey, { ok: false }, 120, env);

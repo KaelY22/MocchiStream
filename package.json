@@ -4,13 +4,15 @@
   "version": "2.0.0",
   "workspaces": [
     "web",
-    "worker"
+    "worker",
+    "neon"
   ],
   "scripts": {
     "dev:web": "npm run dev -w web",
     "dev:worker": "npm run dev -w worker",
     "build": "npm run build -w web",
-    "typecheck": "npm run typecheck -w web && npm run typecheck -w worker",
+    "build:neon": "npm run build -w neon",
+    "typecheck": "npm run typecheck -w web && npm run typecheck -w worker && npm run typecheck -w neon",
     "lint": "oxlint web/src worker/src",
     "deploy:web": "npm run build -w web && wrangler pages deploy web/dist --project-name mocchi-stream",
     "deploy:worker": "npm run deploy -w worker",
