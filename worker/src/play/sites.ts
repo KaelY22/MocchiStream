@@ -1,4 +1,5 @@
 import { PelisPlusVip } from './sites/pelisplusvip';
+import { SeriesFlix } from './sites/seriesflix';
 import { assertSafeUrl, decodeEntities, normTitle } from '../lib/security';
 import { SITE_ALLOWED_HOSTS } from './hosts';
 import { fetchFollowPage } from './util';
@@ -230,6 +231,15 @@ export const SITES = {
       parse: PelisPlusVip.parse,
       embeds: PelisPlusVip.embeds,
       hasEpisodes: false,
+    },
+    {
+      name: 'SeriesFlix',
+      domains: ['seriesflix.vip'],
+      searchPath: SeriesFlix.searchPath,
+      parse: SeriesFlix.parse,
+      embeds: SeriesFlix.embeds,
+      episodeLinks: SeriesFlix.episodeLinks,
+      hasEpisodes: true,
     },
   ] as Site[],
   anime: [
