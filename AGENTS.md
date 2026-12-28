@@ -124,9 +124,16 @@ Kael hospeda películas en el Daewoo Neon (IP de casa, ~10 GB libres) en vez de 
   - El player recibe `{ok:true,type:'mp4',url:'https://.../api/neon/video/pelicula.mp4?k=...',direct:true}` y reproduce/descarga directo (ACAO `*` en la respuesta; verificado con `Origin` + Range y GET completo).
 - **Notas**: el quick tunnel cambia de URL al reiniciar `cloudflared`; el heartbeat la re-registra en ≤30 s (mientras tanto `neon://` cae a null y sigue el flujo normal). Códecs: el navegador reproduce MP4 H.264/AAC (recomendado, `-movflags +faststart` para seek rápido) y WebM VP9/Opus; MKV normalmente no reproduce nativo y MOV solo con códecs soportados. Range múltiple (`bytes=a-b,c-d`) no se soporta (416).
 
+## TELEGRAM (12-28) — sin bot hospedado
+
+Los videos de Telegram siguen en los servidores de Telegram; el antiguo Worker `mocchi-uploader` (bot `@mocchi_uploader_bot`, webhook `/tg`, tabla `tg_state`) quedó retirado 12-28: webhook borrado, Worker eliminado en CF y repo archivado (`tg_state` además ya no existía en D1 tras la limpieza 12-26, el bot estaba roto). El registro ahora se hace desde el laptop con `mocchi-tg`:
+
+- `mocchi-tg` (`config/utilidades/mocchi-tg.py`, shebang al venv `~/.local/share/mocchi-tg/venv`, Telethon 1.46, symlink `~/.local/bin`): `login` (sesión MTProto de Kael en `~/.config/mocchi-tg/session.session` 600, creds `api_id`/`api_hash` de `auth.md`), `buscar <título>`, `enviar <archivo> <destino>` (sube al canal `esternoclemastoideotamaulipeno` como video `supports_streaming`, progreso, ≤2 GB; luego `PUT /api/admin/download-links` con `X-Bot-Secret: TG_BOT_SECRET` y `url: https://t.me/<canal>/<msg id>`), `registrar <link|id> <destino>` y `quitar <destino>`. Destino: `<tmdb id>` o `tv:<id>:<temp>:<ep>`.
+- Worker sin cambios para Telegram: `findTelegramDownload` lee filas `t.me` de `download_links` y `resolveTelegram` resuelve el `<video src>` de `?embed=1` (valida `telesco.pe`, caché `tg/v1/` 2 h); `GET /api/tg-download?url=` sigue. Para 2 h+ el embed de Telegram no sirve (límite/recompresión): películas grandes van a Neon (`neon://`), Telegram queda para episodios/cortos.
+
 ## PENDIENTES
 
 - **Scraping**: solo películas/series limpias (PelisPedia fastream iframe, PelisPlusHD embed69 hard). Anime ya resuelve directo en Monoschinos y TioAnime.
 - **Neon**: tras el 403 de fastream (rate-limit de IP de casa?), retestar `/api/play?title=Shrek&type=movie&nocache=1` cuando enfríe; si sigue 403, investigar validación del token/otra IP. Quitar `NEON_DEBUG=1` del `~/neon/config` cuando ya no haga falta.
-- **Películas en Neon**: todavía no hay UI en `/admin` para listar `/api/admin/neon/files` ni para registrar `neon://` (se hace por API/PUT o Telegram); el frontend no necesitó cambios. Límite de almacenamiento = espacio libre del teléfono (~10 GB); si `~/movies` crece, vigilar `/data`.
-- Features futuras: mejoras del bot Telegram (aparte; compat `tg-download`/`download_links` se mantiene).
+- **Películas en Neon**: todavía no hay UI en `/admin` para listar `/api/admin/neon/files` ni para registrar `neon://` (se hace por API/PUT con `mocchi-pelis` o `mocchi-tg`); el frontend no necesitó cambios. Límite de almacenamiento = espacio libre del teléfono (~10 GB); si `~/movies` crece, vigilar `/data`.
+- **Telegram**: `mocchi-tg` probado en `buscar`/validaciones; falta que Kael haga `mocchi-tg login` y suba un video real para cerrar el ciclo (el bot hospedado ya no existe).
