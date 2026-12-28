@@ -1,6 +1,7 @@
 import { cacheGet, cachePutJson } from '../lib/cache';
 import type { Env } from '../env';
 import { fetchSafe, USER_AGENT } from '../lib/security';
+import { neonOrigin, neonVideoNameValid, neonVideoUrl } from './neon';
 
 export async function findTelegramDownload(
   env: Env,
@@ -8,6 +9,7 @@ export async function findTelegramDownload(
   type: 'movie' | 'tv',
   season: number | null,
   episode: number | null,
+  origin: string,
 ): Promise<string | null> {
   if (!/^\d+$/.test(itemId)) return null;
   try {
@@ -17,9 +19,19 @@ export async function findTelegramDownload(
       .bind(String(itemId), type, season || 0, episode || 0)
       .all<{ url: string }>();
     for (const row of results || []) {
-      if (row && typeof row.url === 'string' && /^https?:\/\/t\.me\//i.test(row.url)) {
+      if (!row || typeof row.url !== 'string') continue;
+      if (/^https?:\/\/t\.me\//i.test(row.url)) {
         const cdn = await resolveTelegram(row.url, env);
         if (cdn) return cdn;
+        continue;
+      }
+      if (/^neon:\/\//i.test(row.url)) {
+        const name = neonVideoNameValid(row.url.slice('neon://'.length));
+        if (!name) continue;
+        const neon = await neonOrigin(env).catch(() => null);
+        if (!neon) continue;
+        const video = await neonVideoUrl(env, origin, name);
+        if (video) return video;
       }
     }
   } catch {}

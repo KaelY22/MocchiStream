@@ -43,7 +43,7 @@ export async function handlePlay(url: URL, env: Env): Promise<PlayOutcome> {
   const itemId = url.searchParams.get('id');
 
   if (!nodirect && !bypass && itemId && /^\d+$/.test(itemId)) {
-    const tg = await findTelegramDownload(env, itemId, type, season, episode);
+    const tg = await findTelegramDownload(env, itemId, type, season, episode, url.origin);
     if (tg) return { status: 200, body: { ok: true, type: 'mp4', url: tg, direct: true } };
   }
 

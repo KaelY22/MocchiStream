@@ -1,5 +1,5 @@
 import { type Site, type SiteItem, type EpisodeLink } from '../sites';
-import { decodeEntities, fetchHTML } from '../util';
+import { decodeEntities } from '../../lib/security';
 
 export const SeriesFlix: Site = {
   name: 'SeriesFlix',
@@ -24,7 +24,7 @@ export const SeriesFlix: Site = {
     }
     return items;
   },
-  embeds: async (html: string, pageUrl: string) => {
+  embeds: async (html: string, _pageUrl: string) => {
     const embeds: string[] = [];
     // Standard embed extraction for seriesflix, need to check if it's in the page
     for (const m of html.matchAll(/(?:src|data-src)=["'](https?:\/\/[^"']+)["']/gi)) {

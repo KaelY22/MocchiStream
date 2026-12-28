@@ -4,6 +4,7 @@ import { getUserFromRequest, timingSafeEqual } from '../lib/auth';
 import { cacheDelete, PURGE_SCOPES, purgeCache } from '../lib/cache';
 import { tmdbGet } from '../lib/tmdb';
 import { cleanUrl, parseIntStrict } from '../lib/validate';
+import { neonOrigin, neonVideoNameValid } from '../play/neon';
 import { getPlaylist, listPlaylists } from './playlists';
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -210,6 +211,23 @@ adminRoutes.delete('/playlists/:id/items/:rowId', async (c) => {
   }
 });
 
+adminRoutes.get('/neon/files', async (c) => {
+  if (!c.env.NEON_TOKEN) return c.json({ online: false, files: [] });
+  const origin = await neonOrigin(c.env);
+  if (!origin) return c.json({ online: false, files: [] });
+  try {
+    const res = await fetch(origin + '/files', { headers: { 'X-Neon-Token': c.env.NEON_TOKEN } });
+    if (!res.ok) return c.json({ online: false, files: [] });
+    const data = (await res.json()) as { files?: { name?: unknown; size?: unknown }[] };
+    const files = (data?.files || [])
+      .filter((f) => f && typeof f.name === 'string' && neonVideoNameValid(f.name))
+      .map((f) => ({ name: String(f.name), size: Number(f.size) || 0 }));
+    return c.json({ online: true, files });
+  } catch {
+    return c.json({ online: false, files: [] });
+  }
+});
+
 adminRoutes.put('/download-links', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return c.json({ error: 'JSON inválido' }, 400);
@@ -220,9 +238,16 @@ adminRoutes.put('/download-links', async (c) => {
   const episode = parseIntStrict(body.episode ?? 0) ?? 0;
   let url = '';
   if (body.url !== undefined && body.url !== null && body.url !== '') {
-    const cleaned = cleanUrl(body.url, 500);
-    if (!cleaned) return c.json({ error: 'URL inválida' }, 400);
-    url = cleaned;
+    const raw = String(body.url).trim();
+    if (/^neon:\/\//i.test(raw)) {
+      const name = neonVideoNameValid(raw.slice('neon://'.length));
+      if (!name) return c.json({ error: 'URL inválida' }, 400);
+      url = 'neon://' + name;
+    } else {
+      const cleaned = cleanUrl(body.url, 500);
+      if (!cleaned) return c.json({ error: 'URL inválida' }, 400);
+      url = cleaned;
+    }
   }
   try {
     if (!url) {

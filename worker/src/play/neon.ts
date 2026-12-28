@@ -5,6 +5,52 @@ import type { StreamResult } from './util';
 
 const HEARTBEAT_TTL_MS = 180000;
 const CALL_TIMEOUT_MS = 9000;
+const VIDEO_EXTS = ['.mp4', '.m4v', '.webm', '.mkv', '.mov'];
+const encoder = new TextEncoder();
+
+export function neonVideoNameValid(raw: unknown): string | null {
+  const name = String(raw ?? '');
+  if (!name || name.length > 200) return null;
+  if (name.startsWith('.') || name.endsWith('.')) return null;
+  if (/[/\\\0]/.test(name) || name.includes('..')) return null;
+  const lower = name.toLowerCase();
+  if (!VIDEO_EXTS.some((ext) => lower.endsWith(ext))) return null;
+  return name;
+}
+
+export async function signNeonVideo(env: Env, name: string): Promise<string | null> {
+  if (!env.NEON_TOKEN) return null;
+  if (!neonVideoNameValid(name)) return null;
+  try {
+    const key = await crypto.subtle.importKey('raw', encoder.encode(env.NEON_TOKEN), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const mac = await crypto.subtle.sign('HMAC', key, encoder.encode('neon-video:' + name));
+    return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyNeonVideo(env: Env, name: string, sig: string): Promise<boolean> {
+  if (!/^[0-9a-f]{32}$/.test(sig)) return false;
+  const expected = await signNeonVideo(env, name);
+  if (!expected) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function neonVideoUrl(env: Env, origin: string, name: string): Promise<string | null> {
+  const sig = await signNeonVideo(env, name);
+  if (!sig) return null;
+  return `${origin}/api/neon/video/${encodeURIComponent(name)}?k=${sig}`;
+}
+
+export async function neonOrigin(env: Env): Promise<string | null> {
+  const state = await neonState(env).catch(() => null);
+  if (!state) return null;
+  if (Date.now() - state.updatedAt > HEARTBEAT_TTL_MS) return null;
+  return neonUrlValid(state.url);
+}
 
 export function neonUrlValid(raw: string): string | null {
   let u: URL;
@@ -39,10 +85,7 @@ export async function neonState(env: Env): Promise<{ url: string; updatedAt: num
 
 export async function neonResolve(env: Env, embeds: string[], deadline: number): Promise<StreamResult | null> {
   if (!env.NEON_TOKEN || !embeds.length) return null;
-  const state = await neonState(env).catch(() => null);
-  if (!state) return null;
-  if (Date.now() - state.updatedAt > HEARTBEAT_TTL_MS) return null;
-  const origin = neonUrlValid(state.url);
+  const origin = await neonOrigin(env);
   if (!origin) return null;
   const timeout = Math.min(CALL_TIMEOUT_MS, Math.max(1500, deadline - Date.now()));
   const controller = new AbortController();
